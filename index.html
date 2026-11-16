@@ -17,6 +17,20 @@ button,input,select{font:inherit;color:inherit}button{border:0;background:none;c
 .bar{position:absolute;z-index:6;left:0;right:0;bottom:0;padding:30px 16px var(--sb);background:linear-gradient(transparent,rgba(0,0,0,.85));display:flex;flex-direction:column;gap:14px;align-items:center}body.clean .bar,body.clean .lbl{opacity:0;pointer-events:none}.modes{display:flex;background:rgba(0,0,0,.6);border:1px solid var(--line);border-radius:22px;padding:3px}.modes button{padding:8px 16px;border-radius:18px;font-size:13px;font-weight:700;color:var(--mu)}.modes button[aria-pressed=true]{background:var(--acc);color:#000}.row{display:flex;align-items:center;justify-content:center;gap:22px;width:100%}.rb{width:50px;height:50px;border-radius:50%;background:rgba(0,0,0,.55);border:1px solid var(--line);display:grid;place-items:center}.rb svg{width:22px;height:22px}.camera-icon{width:24px;height:24px;display:block}#shut{width:76px;height:76px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center}#shut i{width:58px;height:58px;border-radius:50%;background:#fff;transition:all .15s}#shut.rec i{background:var(--bad);border-radius:14px;width:34px;height:34px}#snap{visibility:hidden}#snap.on{visibility:visible}
 #set{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px}#set.on{display:flex}#set .card{max-height:88vh;overflow-y:auto}.checkrow{display:flex;align-items:flex-start;gap:10px;color:var(--tx);font-size:14px;line-height:1.4;margin-top:16px}.checkrow input{width:18px;height:18px;accent-color:var(--acc);flex:none;margin-top:1px}.checkgroup{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.checkgroup-title{font-size:13px;color:var(--mu);margin-bottom:2px}
 #toast{position:fixed;z-index:30;left:50%;top:calc(70px + var(--st));transform:translate(-50%,-10px);background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:13px;opacity:0;transition:all .2s ease;pointer-events:none;white-space:nowrap;max-width:calc(100vw - 30px);overflow:hidden;text-overflow:ellipsis}#toast.show{opacity:1;transform:translate(-50%,0)}#toast.err{color:#fca5a5;border-color:rgba(239,68,68,.4)}
+
+.asset-hud{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.asset-hud[hidden]{display:none}
+.asset-info{min-width:0;flex:1}
+.asset-info .aid{font-size:13px;font-weight:800;color:#ffd600;line-height:1.25;overflow-wrap:anywhere}
+.asset-info .aplaq{font-size:11px;color:#e2f8ec;line-height:1.25;overflow-wrap:anywhere}
+.compass-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:4px 6px;min-width:46px}
+.compass-wrap[hidden]{display:none}
+.compass-arrow{width:22px;height:22px;transition:transform .18s linear;transform-origin:50% 50%}
+.compass-dist{font-size:9px;font-weight:700;color:#ffd600;margin-top:2px;white-space:nowrap}
+.target-id{width:170px;background:rgba(0,0,0,.65);border:1px solid rgba(52,211,153,.45);border-radius:12px;padding:7px 11px;font-size:12px}
+.target-id[hidden]{display:none}
+body.clean .target-id{opacity:0;pointer-events:none}
+
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -31,8 +45,21 @@ button,input,select{font:inherit;color:inherit}button{border:0;background:none;c
 </div></main>
 <section id="cam" class="screen">
   <video id="v" autoplay playsinline muted></video>
-  <div class="hud" id="hud"><small id="locationTitle">KM atual</small><b id="km">KM ---</b><div class="acc" id="gps">Aguardando GPS…</div><div class="address" id="address" hidden></div></div>
-  <div class="chip"><div class="pill rec" id="rec">Gravando</div><input id="lbl" class="lbl" placeholder="Etiqueta" maxlength="80"></div>
+  <div class="hud" id="hud"><small id="locationTitle">KM atual</small><b id="km">KM ---</b><div class="acc" id="gps">Aguardando GPS…</div><div class="address" id="address" hidden></div>
+    <div class="asset-hud" id="assetHud" hidden>
+      <div class="asset-info">
+        <div class="aid" id="assetId">ID: ---</div>
+        <div class="aplaq" id="assetPlaq">Plaqueta: ---</div>
+      </div>
+      <div class="compass-wrap" id="compassWrap" hidden title="Direção para o equipamento">
+        <svg class="compass-arrow" id="compassArrow" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L19 20L12 16L5 20L12 2Z" fill="#ffd600" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+        <span class="compass-dist" id="compassDist">---</span>
+      </div>
+    </div>
+  </div>
+  <div class="chip"><div class="pill rec" id="rec">Gravando</div><input id="lbl" class="lbl" placeholder="Etiqueta" maxlength="80"><input id="targetId" class="target-id" placeholder="Buscar ID (opcional)" maxlength="40" autocomplete="off" hidden></div>
   <div class="bar"><div class="modes" role="group" aria-label="Modo"><button data-m="foto" aria-pressed="true">Foto</button><button data-m="video" aria-pressed="false">Vídeo</button><button data-m="pdf" aria-pressed="false">Relatório PDF</button></div>
     <div class="row">
       <button class="rb" id="gear" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
@@ -51,6 +78,12 @@ button,input,select{font:inherit;color:inherit}button{border:0;background:none;c
     <label class="checkrow" for="showLabel"><input id="showLabel" type="checkbox" checked><span>Incluir etiqueta</span></label>
   </div>
   <div class="checkgroup"><div class="checkgroup-title">Exibição do KM</div><label class="checkrow" for="showKmFar"><input id="showKmFar" type="checkbox"><span>Mostrar o KM mais próximo mesmo fora da rodovia (&gt; 300 m)</span></label></div>
+  <div class="checkgroup"><div class="checkgroup-title">Equipamentos / Postes (Dados_Completos_Grupo_2_all.csv)</div>
+    <label class="checkrow" for="showAsset"><input id="showAsset" type="checkbox"><span>Mostrar ID e plaqueta do poste mais próximo em tempo real</span></label>
+    <label class="checkrow" for="showCompass"><input id="showCompass" type="checkbox"><span>Mostrar mini seta bússola para o ID</span></label>
+    <label class="checkrow" for="stampAsset"><input id="stampAsset" type="checkbox"><span>Gravar ID e plaqueta na foto/vídeo/PDF</span></label>
+    <div class="fld" style="margin-top:10px"><label for="targetIdSet">Apontar bússola para ID específico (vazio = mais próximo)</label><input id="targetIdSet" class="inp" maxlength="40" placeholder="Ex.: 1045 (opcional)" autocomplete="off"></div>
+  </div>
   <div class="fld"><label for="camSel">Câmera</label><select id="camSel" class="inp"></select></div>
   <div class="fld"><label for="int">Intervalo entre fotos do relatório (ms)</label><input id="int" class="inp" type="number" min="100" step="50" value="200"></div>
   <div class="fld"><label for="lote">Fotos por PDF</label><input id="lote" class="inp" type="number" min="1" max="500" value="150"></div>
@@ -59,26 +92,141 @@ button,input,select{font:inherit;color:inherit}button{border:0;background:none;c
 <div id="toast" role="status"></div><canvas id="c" hidden></canvas>
 <script>
 const $=id=>document.getElementById(id);
-const S={db:[],km:'---',lat:0,lon:0,acc:null,dist:null,address:'',dir:null,stream:null,mode:'foto',cap:false,rec:null,buf:[],batch:1,queue:[],busy:false,saved:0,timer:null,lock:null,tt:0,lastGeoRequest:0,lastGeoPoint:null,geoTimer:null,geoCache:new Map(),geoSeq:0};
+const S={db:[],assets:[],nearAsset:null,targetAsset:null,heading:null,gpsCourse:null,km:'---',lat:0,lon:0,acc:null,dist:null,address:'',dir:null,stream:null,mode:'foto',cap:false,rec:null,buf:[],batch:1,queue:[],busy:false,saved:0,timer:null,lock:null,tt:0,lastGeoRequest:0,lastGeoPoint:null,geoTimer:null,geoCache:new Map(),geoSeq:0};
 const cv=$('c'),cx=cv.getContext('2d',{alpha:false}),OUTSIDE_LIMIT_M=300,ROUTE_LABEL='';
 const safe=(s='')=>String(s).replace(/[,/\\:]/g,'_'),pad=n=>String(n).padStart(2,'0');
 const stamp=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
 function toast(m,err=false){const t=$('toast');t.textContent=m;t.className=err?'err show':'show';clearTimeout(S.tt);S.tt=setTimeout(()=>t.className='',1800);}
-function persist(){try{localStorage.setItem('kmr',JSON.stringify({label:$('label').value,int:$('int').value,lote:$('lote').value,showKm:$('showKm').checked,showDate:$('showDate').checked,showGps:$('showGps').checked,showLabel:$('showLabel').checked,showKmFar:$('showKmFar').checked}));}catch(e){}}
+function persist(){try{localStorage.setItem('kmr',JSON.stringify({label:$('label').value,int:$('int').value,lote:$('lote').value,showKm:$('showKm').checked,showDate:$('showDate').checked,showGps:$('showGps').checked,showLabel:$('showLabel').checked,showKmFar:$('showKmFar').checked,showAsset:$('showAsset').checked,showCompass:$('showCompass').checked,stampAsset:$('stampAsset').checked,targetId:$('targetIdSet').value}));}catch(e){}}
 const cfg=(()=>{try{return JSON.parse(localStorage.getItem('kmr')||'{}');}catch{return {};}})();
 ['label','int','lote'].forEach(k=>{if(cfg[k]!==undefined&&cfg[k]!==null)$(k).value=cfg[k];});
 const oldMeta=typeof cfg.showMeta==='boolean'?cfg.showMeta:true;
 ['showKm','showDate','showGps','showLabel'].forEach(k=>$(k).checked=typeof cfg[k]==='boolean'?cfg[k]:oldMeta);
 if(typeof cfg.showKmFar==='boolean')$('showKmFar').checked=cfg.showKmFar;
+if(typeof cfg.showAsset==='boolean')$('showAsset').checked=cfg.showAsset;
+if(typeof cfg.showCompass==='boolean')$('showCompass').checked=cfg.showCompass;
+if(typeof cfg.stampAsset==='boolean')$('stampAsset').checked=cfg.stampAsset;
+if(typeof cfg.targetId==='string'){$('targetIdSet').value=cfg.targetId;$('targetId').value=cfg.targetId;}
 $('lbl').value=$('label').value;$('lbl').oninput=e=>{$('label').value=e.target.value;persist();};
+$('targetId').oninput=e=>{$('targetIdSet').value=e.target.value;persist();refreshAssetState();};
+$('targetIdSet').oninput=e=>{$('targetId').value=e.target.value;persist();refreshAssetState();};
 ['label','int','lote'].forEach(k=>$(k).addEventListener('input',persist));
 ['showKm','showDate','showGps','showLabel','showKmFar'].forEach(k=>$(k).addEventListener('change',()=>{persist();updateLocationUI();}));
+['showAsset','showCompass','stampAsset'].forEach(k=>$(k).addEventListener('change',()=>{persist();if($('showCompass').checked)enableCompass();refreshAssetState();}));
 
 /* CSV: pontos com KM e coordenadas. */
 const num=v=>{const s=String(v??'').trim();if(!s)return NaN;return /,\d+$/.test(s)?Number(s.replace(/\./g,'').replace(',','.')):Number(s);};
 const col=(h,c)=>{const m=h.map(s=>String(s).trim().toLowerCase());for(const x of c){const i=m.indexOf(x);if(i>=0)return i;}return -1;};
 function parseCsv(t){if(!t)return[];if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);const L=t.split(/\r?\n/).filter(l=>l.trim());if(!L.length)return[];const sep=L[0].includes(';')?';':',',h=L.shift().split(sep);const a=col(h,['km']),b=col(h,['lat','latitude']),c=col(h,['lon','long','longitude']);if(a<0||b<0||c<0)return[];return L.map(l=>{const r=l.split(sep);return{km:num(r[a]),lat:num(r[b]),lon:num(r[c])};}).filter(p=>[p.km,p.lat,p.lon].every(Number.isFinite));}
 function nearest(la,lo){const rad=Math.PI/180,R=6371000;let best=null,min=Infinity;for(const p of S.db){const dLat=(p.lat-la)*rad,dLon=(p.lon-lo)*rad,a=Math.sin(dLat/2)**2+Math.cos(la*rad)*Math.cos(p.lat*rad)*Math.sin(dLon/2)**2,dist=2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));if(dist<min){min=dist;best=p;}}return best?{km:best.km,dist:min}:null;}
+
+
+/* CSV de Equipamentos / Postes: Dados_Completos_Grupo_2_all.csv */
+function splitCsvLine(line,sep){
+  const out=[];let cur='',q=false;
+  for(let i=0;i<line.length;i++){
+    const ch=line[i];
+    if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++;}else q=!q;}
+    else if(ch===sep&&!q){out.push(cur.trim());cur='';}
+    else cur+=ch;
+  }
+  out.push(cur.trim());return out;
+}
+function normHeader(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();}
+function findCol(headers,candidates){
+  const m=headers.map(normHeader);
+  for(const c of candidates){const i=m.indexOf(c);if(i>=0)return i;}
+  for(const c of candidates){const i=m.findIndex(h=>h.includes(c));if(i>=0)return i;}
+  return -1;
+}
+function parseAssetsCsv(t){
+  if(!t)return[];
+  if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);
+  const L=t.split(/\r?\n/).filter(l=>l.trim());
+  if(!L.length)return[];
+  const sep=L[0].includes(';')?';':',';
+  const h=splitCsvLine(L.shift(),sep);
+  const iId=findCol(h,['id','id_equipamento','equipamento','codigo','cod']);
+  const iPlaq=findCol(h,['plaqueta','placa','tag','identificacao','patrimonio','numero_plaqueta']);
+  const iLat=findCol(h,['lat','latitude','y']);
+  const iLon=findCol(h,['lon','long','longitude','x']);
+  if(iLat<0||iLon<0)return[];
+  return L.map((l,idx)=>{
+    const r=splitCsvLine(l,sep);
+    const lat=num(r[iLat]),lon=num(r[iLon]);
+    const id=iId>=0?String(r[iId]||'').trim():String(idx+1);
+    const plaqueta=iPlaq>=0?String(r[iPlaq]||'').trim():'';
+    return{id,plaqueta,lat,lon};
+  }).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&(p.id||p.plaqueta));
+}
+function haversineM(la1,lo1,la2,lo2){
+  const rad=Math.PI/180,R=6371000,dLat=(la2-la1)*rad,dLon=(lo2-lo1)*rad;
+  const a=Math.sin(dLat/2)**2+Math.cos(la1*rad)*Math.cos(la2*rad)*Math.sin(dLon/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function bearingDeg(la1,lo1,la2,lo2){
+  const rad=Math.PI/180,y=Math.sin((lo2-lo1)*rad)*Math.cos(la2*rad);
+  const x=Math.cos(la1*rad)*Math.sin(la2*rad)-Math.sin(la1*rad)*Math.cos(la2*rad)*Math.cos((lo2-lo1)*rad);
+  return(Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+function formatDist(m){if(!Number.isFinite(m))return'---';return m<1000?`${Math.round(m)} m`:`${(m/1000).toFixed(2).replace('.',',')} km`;}
+function enableCompass(){
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().catch(()=>{});
+  }
+}
+window.addEventListener('deviceorientationabsolute',e=>{if(typeof e.alpha==='number')S.heading=(360-e.alpha)%360;updateCompassUI();},true);
+window.addEventListener('deviceorientation',e=>{
+  if(typeof e.webkitCompassHeading==='number'){S.heading=e.webkitCompassHeading;updateCompassUI();}
+  else if(S.heading===null&&typeof e.alpha==='number'){S.heading=(360-e.alpha)%360;updateCompassUI();}
+},true);
+function updateCompassUI(){
+  const showC=$('showCompass').checked,target=S.targetAsset||S.nearAsset;
+  const wrap=$('compassWrap');
+  if(!showC||!target||S.acc===null){wrap.hidden=true;return;}
+  wrap.hidden=false;
+  const dist=haversineM(S.lat,S.lon,target.lat,target.lon);
+  $('compassDist').textContent=formatDist(dist);
+  const brg=bearingDeg(S.lat,S.lon,target.lat,target.lon);
+  const refHeading=Number.isFinite(S.heading)?S.heading:(Number.isFinite(S.gpsCourse)?S.gpsCourse:0);
+  const rel=(brg-refHeading+360)%360;
+  $('compassArrow').style.transform=`rotate(${rel.toFixed(1)}deg)`;
+}
+function refreshAssetState(){
+  const showA=$('showAsset').checked,showC=$('showCompass').checked;
+  $('targetId').hidden=!(showA||showC);
+  const q=$('targetId').value.trim().toLowerCase();
+  if(q&&S.assets.length){
+    S.targetAsset=S.assets.find(a=>a.id.toLowerCase()===q||a.plaqueta.toLowerCase()===q)||S.assets.find(a=>a.id.toLowerCase().includes(q)||a.plaqueta.toLowerCase().includes(q))||null;
+  }else{
+    S.targetAsset=null;
+  }
+  if(S.assets.length&&S.acc!==null){
+    let best=null,min=Infinity;
+    for(const a of S.assets){
+      const d=haversineM(S.lat,S.lon,a.lat,a.lon);
+      if(d<min){min=d;best={...a,dist:d};}
+    }
+    S.nearAsset=best;
+  }else{
+    S.nearAsset=null;
+  }
+  const active=S.targetAsset||S.nearAsset;
+  const hudBox=$('assetHud');
+  if((!showA&&!showC)||!active){
+    hudBox.hidden=true;
+    return;
+  }
+  hudBox.hidden=false;
+  const infoBox=hudBox.querySelector('.asset-info');
+  infoBox.hidden=!showA;
+  if(showA){
+    const tag=S.targetAsset?'Alvo':'Próx.';
+    $('assetId').textContent=`${tag} ID: ${active.id||'---'}`;
+    $('assetPlaq').textContent=`Plaqueta: ${active.plaqueta||'S/N'} (${formatDist(haversineM(S.lat,S.lon,active.lat,active.lon))})`;
+  }
+  updateCompassUI();
+}
 
 /* Reverse geocoding gratuito via Nominatim/OSM. */
 function addressFromResult(data){const a=data?.address||{},street=a.road||a.pedestrian||a.residential||a.footway||a.path||a.highway;const number=a.house_number;const area=a.suburb||a.neighbourhood||a.city_district;const city=a.city||a.town||a.village||a.municipality;const state=a.state;const parts=[];if(street)parts.push(`${street}${number?' '+number:''}`);if(area&&area!==street)parts.push(area);if(city&&city!==area)parts.push(city);if(state)parts.push(state);return parts.join(', ')||data?.display_name||'';}
@@ -122,7 +270,8 @@ function updateLocationUI(){
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 fetch('SNVBR116SPRJ.csv?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{S.db=parseCsv(t);refreshNearest();}).catch(()=>{});
-if('geolocation'in navigator)navigator.geolocation.watchPosition(p=>{S.lat=p.coords.latitude;S.lon=p.coords.longitude;S.acc=p.coords.accuracy;refreshNearest();},()=>{$('gps').textContent='GPS indisponível';},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+fetch('Dados_Completos_Grupo_2_all.csv?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{S.assets=parseAssetsCsv(t);refreshAssetState();}).catch(()=>{});
+if('geolocation'in navigator)navigator.geolocation.watchPosition(p=>{S.lat=p.coords.latitude;S.lon=p.coords.longitude;S.acc=p.coords.accuracy;if(typeof p.coords.heading==='number'&&!Number.isNaN(p.coords.heading))S.gpsCourse=p.coords.heading;refreshNearest();refreshAssetState();},()=>{$('gps').textContent='GPS indisponível';},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 
 /* Pasta */
 if(!('showDirectoryPicker'in window))$('pick').hidden=true;
@@ -132,7 +281,7 @@ async function save(blob,name){name=safe(name);if(S.dir){try{const w=await(await
 /* Câmera */
 async function openCam(id){S.stream?.getTracks().forEach(t=>t.stop());const constraints=id?{deviceId:{exact:id}}:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}};S.stream=await navigator.mediaDevices.getUserMedia({video:constraints,audio:false});$('v').srcObject=S.stream;const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'),cur=S.stream.getVideoTracks()[0]?.getSettings()?.deviceId;$('camSel').innerHTML=devs.map((d,i)=>`<option value="${d.deviceId}" ${d.deviceId===cur?'selected':''}>${d.label||'Câmera '+(i+1)}</option>`).join('');if(!devs.length)$('camSel').innerHTML='<option value="">Câmera padrão</option>';}
 $('camSel').onchange=e=>openCam(e.target.value).catch(()=>toast('Erro ao trocar câmera',1));
-$('go').onclick=async()=>{try{await openCam();$('lbl').value=$('label').value;$('start').classList.remove('on');$('cam').classList.add('on');document.documentElement.requestFullscreen?.().catch(()=>{});pinchZoom();}catch(e){toast('Não foi possível acessar a câmera: '+(e?.message||e),1);}};
+$('go').onclick=async()=>{try{await openCam();$('lbl').value=$('label').value;$('targetId').value=$('targetIdSet').value;if($('showCompass').checked)enableCompass();refreshAssetState();$('start').classList.remove('on');$('cam').classList.add('on');document.documentElement.requestFullscreen?.().catch(()=>{});pinchZoom();}catch(e){toast('Não foi possível acessar a câmera: '+(e?.message||e),1);}};
 function pinchZoom(){const v=$('v');let d0=0,z0=1;v.ontouchstart=e=>{if(e.touches.length===2){d0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);const t=S.stream?.getVideoTracks?.()[0];z0=t?.getSettings?.().zoom||1;}};v.ontouchmove=e=>{const t=S.stream?.getVideoTracks?.()[0],c=t?.getCapabilities?.()||{};if(e.touches.length===2&&d0&&c.zoom){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);t.applyConstraints({advanced:[{zoom:Math.min(c.zoom.max,Math.max(c.zoom.min,z0*d/d0))}]}).catch(()=>{});}};}
 $('gear').onclick=()=>$('set').classList.add('on');$('closeSet').onclick=()=>$('set').classList.remove('on');
 $('back').onclick=()=>{if(S.cap||S.rec||S.busy||S.queue.length)return toast('Finalize a captura antes de voltar',1);S.stream?.getTracks().forEach(t=>t.stop());$('cam').classList.remove('on');$('start').classList.add('on');document.fullscreenElement&&document.exitFullscreen();};
@@ -153,6 +302,11 @@ function frame(){
   if(outside&&$('showGps').checked&&S.address) lines.push({text:S.address});
   else if($('showDate').checked) lines.push({text:new Date().toLocaleString('pt-BR')});
   
+  if($('stampAsset').checked){
+    const act=S.targetAsset||S.nearAsset;
+    if(act) lines.push({text:`Poste ID: ${act.id||'---'} · Plaqueta: ${act.plaqueta||'S/N'}`});
+  }
+
   if($('showGps').checked) {
     const accTxt = S.acc !== null ? `Precisão do GPS ±${Math.round(S.acc)} m` : 'Aguardando GPS…';
     lines.push({text: `${accTxt} · Coord: ${S.lat.toFixed(6)}, ${S.lon.toFixed(6)}`, small: true});
@@ -216,7 +370,7 @@ async function makePdf({p,n}){const {jsPDF}=window.jspdf,sz=u=>{const i=new jsPD
 $('cam').addEventListener('click',e=>{if(S.cap&&!e.target.closest('button,input,select'))document.body.classList.toggle('clean');});
 window.addEventListener('beforeunload',e=>{if(S.cap||S.rec||S.busy||S.queue.length){e.preventDefault();e.returnValue='';}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(S.cap||S.rec))navigator.wakeLock?.request('screen').then(l=>S.lock=l).catch(()=>{});});
-updateModeUI();updateLocationUI();
+updateModeUI();updateLocationUI();refreshAssetState();
 </script>
 </body>
 </html>
