@@ -527,12 +527,35 @@ button{cursor:pointer}
       </div>
       <div class="sheet-scroll" id="sheetScroll">
 
+        <div class="glass-card" style="padding:12px 14px">
+          <div class="row-between" style="gap:10px;align-items:flex-end">
+            <div style="min-width:0;flex:1">
+              <div class="sec-label" style="margin:0">Câmera</div>
+              <div class="muted tiny" style="margin-top:4px">Selecione a câmera (toque na imagem para foco).</div>
+            </div>
+            <select id="setCamera" class="field-select" style="max-width:220px;margin:0"><option value="">Automática (traseira)</option></select>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="sec-label">Relatório contínuo</div>
+          <div class="grid2">
+            <label class="field-label">Tempo entre capturas (segundos)
+              <input id="setInterval" class="field-input" type="number" min="0.1" max="60" step="0.1" value="0.2" inputmode="decimal">
+            </label>
+            <label class="field-label">Fotos por lote (PDF)
+              <input id="setBatch" class="field-input" type="number" min="1" max="500" step="1" value="150" inputmode="numeric">
+            </label>
+          </div>
+          <p class="muted tiny" style="margin:9px 0 0">Tudo editável. Ex.: 0,2s = rápido; 2s = mais leve. Cada lote fecha e salva em PDF automaticamente.</p>
+        </div>
+
         <div class="glass-card">
           <div class="row-between">
-            <div class="sec-label" style="margin:0">Captura programada</div>
+            <div class="sec-label" style="margin:0">Captura programada (simples)</div>
             <span id="progChip" class="pill-tag hidden"></span>
           </div>
-          <p class="muted small" style="margin:7px 0 0">Inicia sozinha ao entrar no KM inicial e finaliza ao ultrapassar o KM final. Na web, mantenha esta aba aberta com a tela ligada para a programação funcionar.</p>
+          <p class="muted small" style="margin:7px 0 0">Inicia no KM inicial e para ao passar do KM final.</p>
           <div class="grid2">
             <label class="field-label">KM inicial<input id="progStart" class="field-input" inputmode="decimal" placeholder="150,00" autocomplete="off" maxlength="10"></label>
             <label class="field-label">KM final<input id="progEnd" class="field-input" inputmode="decimal" placeholder="170,00" autocomplete="off" maxlength="10"></label>
@@ -542,97 +565,58 @@ button{cursor:pointer}
           <button class="link-danger hidden" id="btnCancelProgram">Cancelar programação</button>
           <div class="hr"></div>
           <div class="set-row">
-            <div><b>Pausar captura quando parado</b><span>Quando ativado: pausa abaixo de 3 km/h e retoma quando a velocidade ficar acima de 3 km/h</span></div>
+            <div><b>Pausar quando parado (opcional)</b><span>Padrão desligado. Pausa abaixo de 4 km/h e retoma acima de 4 km/h.</span></div>
             <label class="switch"><input type="checkbox" data-toggle="pauseStationary"><i></i></label>
           </div>
-          <p class="muted tiny" style="margin:9px 0 0">No APK Android, com o app fechado o sistema reabre o KmReport ao detectar a faixa (permissões de localização sempre, notificações, alarmes e tela cheia). No navegador, a captura programada só roda com a página aberta.</p>
-          <div class="link-row">
-            <button class="link-chip" id="btnAskNotif">Notificações</button>
-            <button class="link-chip" id="btnAskGeo">Localização</button>
-            <button class="link-chip" id="btnAskCamMic">Câmera/Microfone</button>
-          </div>
         </div>
 
         <div class="glass-card">
-          <div class="sec-label">Etiqueta e overlay</div>
-          <label class="field-label">Etiqueta (até 24 caracteres)
-            <input id="setLabel" class="field-input" maxlength="24" placeholder="Ex.: Trecho Sul" autocomplete="off">
-          </label>
-          <div style="margin-top:8px">
-            <div class="set-row"><div><b>Mostrar etiqueta</b><span>Pílula ciano no topo direito</span></div><label class="switch"><input type="checkbox" data-toggle="showLabel"><i></i></label></div>
-            <div class="set-row"><div><b>Mostrar KM</b><span>Quilômetro da rodovia mais próximo</span></div><label class="switch"><input type="checkbox" data-toggle="showKm"><i></i></label></div>
-            <div class="set-row"><div><b>Mostrar data e hora</b><span>Carimbo dd/MM/aaaa hh:mm:ss</span></div><label class="switch"><input type="checkbox" data-toggle="showDate"><i></i></label></div>
-            <div class="set-row"><div><b>Mostrar GPS e coordenadas</b><span>Precisão e latitude/longitude</span></div><label class="switch"><input type="checkbox" data-toggle="showGps"><i></i></label></div>
-            <div class="set-row"><div><b>Fora da rodovia: mostrar KM de referência</b><span>Mostra o KM do ponto da rodovia mais próximo de você (acima de 300 m da base)</span></div><label class="switch"><input type="checkbox" data-toggle="showKmFar"><i></i></label></div>
-            <div class="set-row"><div><b>Fora da rodovia: distância + endereço</b><span>Ex.: Distante 850 m (discreto) + nome da rua (quando disponível, online).</span></div><label class="switch"><input type="checkbox" data-toggle="showOutsideInfo"><i></i></label></div>
-            <div class="set-row"><div><b>Mostrar sentido do KM</b><span>Indica se a quilometragem está aumentando (↑) ou diminuindo (↓). É a direção do KM, não norte geográfico.</span></div><label class="switch"><input type="checkbox" data-toggle="showDirection"><i></i></label></div>
-
-          </div>
-        </div>
-
-        <div class="glass-card">
-          <div class="sec-label">Relatório contínuo</div>
-          <div class="grid2">
-            <label class="field-label">Intervalo entre quadros
-              <select id="setInterval" class="field-select">
-                <option value="100">100 ms (10 fps)</option>
-                <option value="150">150 ms</option>
-                <option value="200">200 ms (padrão)</option>
-                <option value="250">250 ms</option>
-                <option value="500">500 ms</option>
-                <option value="1000">1 segundo</option>
-                <option value="2000">2 segundos</option>
-                <option value="3000">3 segundos</option>
-                <option value="5000">5 segundos</option>
-                <option value="10000">10 segundos</option>
-              </select>
-            </label>
-            <label class="field-label">Quadros por PDF (lote)
-              <select id="setBatch" class="field-select">
-                <option value="50">50</option>
-                <option value="100">100</option>
-                <option value="150">150 (padrão)</option>
-                <option value="300">300</option>
-                <option value="500">500</option>
-              </select>
-            </label>
-          </div>
-          <p class="muted tiny" style="margin:9px 0 0">Cada quadro vira uma página JPEG 1920×1080 (qualidade 82) embutida no PDF via DCTDecode, sem reencode. Cada lote fecha e é salvo assim que completa.</p>
-        </div>
-
-        <div class="glass-card">
-          <div class="row-between"><div class="sec-label" style="margin:0">Bases de KM (CSV)</div><span id="csvBusy" class="muted tiny hidden">Carregando…</span></div>
-          <p class="muted small" style="margin:7px 0 4px">Formato <b>KM;LAT;LONG</b> (vírgula ou ponto). A base da BR-116 já vem incluída. Você pode importar outras rodovias por CSV.</p>
-          <div id="csvBases"></div>
-          <div style="display:flex;gap:8px;margin-top:10px">
-            <button class="secondary-btn" id="btnImportCsv" style="flex:1" data-icon="folder"><span>Importar CSV</span></button>
-          </div>
-          <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" class="hidden">
-        </div>
-
-        <div class="glass-card">
-          <div class="sec-label">Câmera</div>
-          <p class="muted small" style="margin:7px 0 8px">Escolha a câmera do dispositivo (quando disponível).</p>
-          <select id="setCamera" class="field-select"><option value="">Automática (traseira)</option></select>
-          <p class="muted tiny" style="margin:8px 0 0">Dica: toque na imagem da câmera para ajustar o foco automático.</p>
-        </div>
-
-        <div class="glass-card">
-          <div class="sec-label">Pasta de saída (Downloads)</div>
-          <p class="muted small" style="margin:7px 0 8px">Para salvar em <b>Downloads/km/DD-MM-AAAA</b> como no app, escolha a pasta <b>Downloads</b>. Se o navegador não permitir escolher pasta, os arquivos serão baixados normalmente para o Downloads.</p>
+          <div class="sec-label">Pasta de salvamento</div>
+          <p class="muted small" style="margin:7px 0 8px">Escolha uma vez a pasta padrão. Depois o app salva automaticamente em <b>km/DD-MM-AAAA</b>.</p>
           <button class="secondary-btn" id="btnPickFolder" style="width:100%" data-icon="folder"><span>Escolher pasta Downloads</span></button>
           <div id="folderStatus" class="muted tiny" style="margin-top:8px">Pasta: padrão do navegador (Downloads)</div>
         </div>
 
+        <details class="glass-card" style="padding:0">
+          <summary style="padding:14px 16px;cursor:pointer;font-weight:800;font-size:14px;color:var(--text);list-style:none">Opções de exibição (discreto)</summary>
+          <div style="padding:0 16px 14px">
+            <label class="field-label" style="margin-top:0">Etiqueta (opcional, discreta)
+              <input id="setLabel" class="field-input" maxlength="24" placeholder="Ex.: Trecho Sul" autocomplete="off">
+            </label>
+            <div style="margin-top:8px">
+              <div class="set-row"><div><b>Mostrar etiqueta</b><span>Pequena, no canto.</span></div><label class="switch"><input type="checkbox" data-toggle="showLabel"><i></i></label></div>
+              <div class="set-row"><div><b>Mostrar KM</b><span>KM da rodovia.</span></div><label class="switch"><input type="checkbox" data-toggle="showKm"><i></i></label></div>
+              <div class="set-row"><div><b>Mostrar data e hora</b></div><label class="switch"><input type="checkbox" data-toggle="showDate"><i></i></label></div>
+              <div class="set-row"><div><b>Mostrar GPS</b><span>Coordenadas/precisão.</span></div><label class="switch"><input type="checkbox" data-toggle="showGps"><i></i></label></div>
+              <div class="set-row"><div><b>Mostrar sentido do KM</b></div><label class="switch"><input type="checkbox" data-toggle="showDirection"><i></i></label></div>
+              <div class="set-row"><div><b>Fora da rodovia: KM de referência</b></div><label class="switch"><input type="checkbox" data-toggle="showKmFar"><i></i></label></div>
+              <div class="set-row"><div><b>Fora da rodovia: distância + endereço</b></div><label class="switch"><input type="checkbox" data-toggle="showOutsideInfo"><i></i></label></div>
+            </div>
+          </div>
+        </details>
+
+        <details class="glass-card" style="padding:0">
+          <summary style="padding:14px 16px;cursor:pointer;font-weight:800;font-size:14px;color:var(--text);list-style:none">Bases de KM (CSV) / Avançado</summary>
+          <div style="padding:0 16px 14px">
+            <p class="muted small" style="margin:0 0 8px">Formato <b>KM;LAT;LONG</b>. A BR-116 já vem incluída.</p>
+            <div id="csvBases"></div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button class="secondary-btn" id="btnImportCsv" style="flex:1" data-icon="folder"><span>Importar CSV</span></button>
+            </div>
+            <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" class="hidden">
+            <div class="hr"></div>
+            <div class="muted tiny" style="margin-bottom:8px">Permissões (quando necessário)</div>
+            <div class="link-row">
+              <button class="link-chip" id="btnAskNotif">Notificações</button>
+              <button class="link-chip" id="btnAskGeo">Localização</button>
+              <button class="link-chip" id="btnAskCamMic">Câmera/Microfone</button>
+            </div>
+          </div>
+        </details>
+
         <div class="glass-card">
           <div class="sec-label">Sobre</div>
-          <p class="muted small" style="margin:0 0 6px">KmReport web: mesma proposta do APK, com KM, GPS, data/hora, foto, vídeo, relatório em PDF por lote, galeria e captura programada. No navegador, a captura programada funciona com a página aberta; o vídeo depende do suporte do navegador.</p>
-          <div class="link-row">
-            <a class="link-chip" href="KmReport.apk">Baixar APK (Android)</a>
-            <a class="link-chip" href="apresentacao.html">Vídeos e apresentação</a>
-            <a class="link-chip" href="privacidade.html">Privacidade</a>
-            <button class="link-chip warn" id="btnClearData">Apagar dados locais</button>
-          </div>
+          <p class="muted small" style="margin:0">KmReport web: registro de fotos/vídeos com KM, GPS, data/hora e relatório em PDF. No navegador, a captura programada funciona com a página aberta.</p>
         </div>
 
       </div>
@@ -1090,7 +1074,7 @@ const DEFAULT_SETTINGS = {
   label: '', intervalMs: 200, batchSize: 150,
   showKm: true, showDate: true, showGps: true, showLabel: false,
   showKmFar: false, showOutsideInfo: true, showDirection: true, yellowOutline: true,
-  pauseStationary: false, stationaryThresholdKmh: 3, dim: 0, cameraId: ''
+  pauseStationary: false, stationaryThresholdKmh: 4, dim: 0, cameraId: ''
 };
 
 function loadSettings() {
@@ -1106,7 +1090,7 @@ function loadSettings() {
     ['showKm', 'showDate', 'showGps', 'showLabel', 'showKmFar', 'showOutsideInfo', 'showDirection', 'yellowOutline', 'pauseStationary'].forEach((k) => {
       if (typeof raw[k] === 'boolean') s[k] = raw[k];
     });
-    s.stationaryThresholdKmh = 3; // regra fixa: pausa < 3 km/h e retoma > 3 km/h
+    s.stationaryThresholdKmh = 4; // regra fixa: pausa < 4 km/h e retoma > 4 km/h
     if (Number.isFinite(Number(raw.dim))) s.dim = clamp(Math.round(Number(raw.dim) / 5) * 5, 0, 60);
   } catch (_) {}
   return s;
@@ -3379,10 +3363,11 @@ function updateSettingsSheetUI(opts) {
   });
   if (document.activeElement !== dom.setLabel) dom.setLabel.value = s.label || '';
   if (dom.setInterval) {
-    const allowedIntervals = [100,150,200,250,500,1000,2000,3000,5000,10000];
-    dom.setInterval.value = String(allowedIntervals.includes(Number(s.intervalMs)) ? s.intervalMs : 200);
+    const sec = (Number(s.intervalMs) || 200) / 1000;
+    // keep it simple: show up to 1 decimal when needed
+    dom.setInterval.value = (Math.round(sec * 10) / 10).toString();
   }
-  if (dom.setBatch) dom.setBatch.value = String([50, 100, 150, 300, 500].includes(s.batchSize) ? s.batchSize : 150);
+  if (dom.setBatch) dom.setBatch.value = String(clamp(Math.round(Number(s.batchSize) || 150), 1, 500));
   dom.sheetScroll.querySelectorAll('[data-thr]').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.thr) === s.stationaryThresholdKmh);
   });
@@ -3419,17 +3404,24 @@ function bindSettingsEvents() {
       return;
     }
     if (t === dom.setInterval) {
-      state.settings.intervalMs = Number(t.value) || 200;
-      saveSettings();
-      updateSettingsSheetUI();
+      // input em segundos
+      const sec = Number(String(t.value).replace(',', '.'));
+      if (Number.isFinite(sec) && sec > 0) {
+        state.settings.intervalMs = clamp(Math.round(sec * 1000), 100, 60000);
+        saveSettings();
+        updateSettingsSheetUI();
+      }
       return;
     }
     if (t === dom.setBatch) {
-      state.settings.batchSize = Number(t.value) || 150;
-      if (state.report.active) state.report.batchSize = state.settings.batchSize;
-      saveSettings();
-      updateCameraUI();
-      updateSettingsSheetUI();
+      const n = Math.round(Number(String(t.value).replace(',', '.')));
+      if (Number.isFinite(n) && n > 0) {
+        state.settings.batchSize = clamp(n, 1, 500);
+        if (state.report.active) state.report.batchSize = state.settings.batchSize;
+        saveSettings();
+        updateCameraUI();
+        updateSettingsSheetUI();
+      }
       return;
     }
     if (t === dom.csvFileInput) {
