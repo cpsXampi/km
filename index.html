@@ -335,8 +335,8 @@ button{cursor:pointer}
         <div class="logo-mark">KM</div>
         <div class="brand-name">KmReport <small id="homeVer">web</small></div>
         <div class="spacer"></div>
-        <button class="head-btn" id="btnPickFolderHome" aria-label="Escolher pasta para salvar">
-          <span class="ico" data-icon="folder"></span><span class="lbl">Salvar em</span>
+        <button class="head-btn" id="btnHomeGallery" aria-label="Abrir Galeria">
+          <span class="ico" data-icon="gallery"></span><span class="lbl">Galeria</span>
         </button>
         <button class="head-btn" id="btnHomeSettings" aria-label="Abrir Ajustes">
           <span class="ico" data-icon="settings"></span><span class="lbl">Ajustes</span>
@@ -1902,10 +1902,9 @@ function nearestInBase(b, lat, lon) {
 async function savePhotoBlob(blob, name, extra) {
   const d = new Date();
   const day = (extra && extra.day) || dayFolder(d);
-  try {
-    await saveFileToDevice(blob, name, day, { autoDownload: true });
-  } catch(_) {}
-  return { ok: true, name, day };
+  const item = Object.assign({ name, day, kind: 'photo', mime: 'image/jpeg', blob, created: d.getTime() }, extra || {});
+  try { await saveFileToDevice(blob, name, day, { autoDownload: true }); item.savedTo = 'device'; } catch(_) {}
+  try { return await FilesRepo.add(item); } catch(_) { return item; }
 }
 
 /* ============================================================
@@ -2471,6 +2470,7 @@ async function recoverPreviousSession() {
             const blob = await buildPdf(valid.map((x) => x.blob));
             const dayR = dayFolder(new Date(first.ts || Date.now()));
             await saveFileToDevice(blob, fname, dayR, { autoDownload: true });
+            try { await FilesRepo.add({ name: fname, day: dayR, kind: 'pdf', mime: 'application/pdf', blob, km: first.kmText + ' a ' + last.kmText }); } catch(_){}
             recovered++;
           } catch (e) { console.warn('recuperar lote falhou', e); }
         }
@@ -2573,6 +2573,7 @@ async function startVideo() {
         const stopD = new Date();
         const dayV = dayFolder(stopD);
         await saveFileToDevice(blob, vv.name, dayV, { autoDownload: true });
+        try { await FilesRepo.add({ name: vv.name, day: dayV, kind: 'video', mime: blob.type || vv.mime, blob, km: vv.kmText, created: stopD.getTime() }); } catch(_){}
         /* vídeo salvo sem toast para não poluir no celular */
       } catch (e) { console.warn('salvar vídeo', e); toast('Falha ao salvar vídeo', 'error', 3000); }
     }
@@ -3737,6 +3738,7 @@ function bindGalleryEvents() {
       const name = sanitizeName(title).replace(/\.pdf$/i,'') + '_' + stamp(new Date()) + '.pdf';
       const dayP = dayFolder(new Date());
       await saveFileToDevice(pdf, name, dayP, { autoDownload: true });
+      try { await FilesRepo.add({ name, day: dayP, kind: 'pdf', mime: 'application/pdf', blob: pdf, km: '', created: Date.now() }); } catch(_){}
       toast('✓ PDF personalizado salvo em Downloads/km/' + dayP, 'ok', 2800);
       state.selectionMode = false; state.gallerySelection.clear();
       await refreshGallery();
