@@ -540,8 +540,8 @@ button{cursor:pointer}
         <div class="glass-card">
           <div class="sec-label">Relatório contínuo</div>
           <div class="grid2">
-            <label class="field-label">Tempo entre capturas (segundos)
-              <input id="setInterval" class="field-input" type="number" min="0.1" max="60" step="0.1" value="0.2" inputmode="decimal">
+            <label class="field-label">Tempo entre capturas (ms)
+              <input id="setInterval" class="field-input" type="number" min="100" max="60000" step="50" value="200" inputmode="numeric">
             </label>
             <label class="field-label">Fotos por lote (PDF)
               <input id="setBatch" class="field-input" type="number" min="1" max="500" step="1" value="150" inputmode="numeric">
@@ -551,7 +551,7 @@ button{cursor:pointer}
             <div><b>Pausar relatório quando parado (opcional)</b><span>Padrão desligado. Pausa abaixo de 4 km/h e retoma acima de 4 km/h.</span></div>
             <label class="switch"><input type="checkbox" data-toggle="pauseStationary"><i></i></label>
           </div>
-          <p class="muted tiny" style="margin:9px 0 0">Tudo editável. Ex.: 0,2s = rápido; 2s = mais leve. Cada lote fecha e salva em PDF automaticamente.</p>
+          <p class="muted tiny" style="margin:9px 0 0">Tudo editável. Ex.: 200 ms = rápido; 2000 ms = mais leve. Cada lote fecha e salva em PDF automaticamente.</p>
         </div>
 
         <div class="glass-card">
@@ -576,7 +576,7 @@ button{cursor:pointer}
           <div id="folderStatus" class="muted tiny" style="margin-top:8px">Pasta: padrão do navegador (Downloads)</div>
         </div>
 
-        <details class="glass-card" style="padding:0">
+        <details class="glass-card" style="padding:0" open>
           <summary style="padding:14px 16px;cursor:pointer;font-weight:800;font-size:14px;color:var(--text);list-style:none">Opções de exibição (discreto)</summary>
           <div style="padding:0 16px 14px">
             <label class="field-label" style="margin-top:0">Etiqueta (opcional, discreta)
@@ -3375,9 +3375,7 @@ function updateSettingsSheetUI(opts) {
   });
   if (document.activeElement !== dom.setLabel) dom.setLabel.value = s.label || '';
   if (dom.setInterval) {
-    const sec = (Number(s.intervalMs) || 200) / 1000;
-    // keep it simple: show up to 1 decimal when needed
-    dom.setInterval.value = (Math.round(sec * 10) / 10).toString();
+    dom.setInterval.value = String(clamp(Math.round(Number(s.intervalMs) || 200), 100, 60000));
   }
   if (dom.setBatch) dom.setBatch.value = String(clamp(Math.round(Number(s.batchSize) || 150), 1, 500));
   dom.sheetScroll.querySelectorAll('[data-thr]').forEach((b) => {
@@ -3416,10 +3414,10 @@ function bindSettingsEvents() {
       return;
     }
     if (t === dom.setInterval) {
-      // input em segundos
-      const sec = Number(String(t.value).replace(',', '.'));
-      if (Number.isFinite(sec) && sec > 0) {
-        state.settings.intervalMs = clamp(Math.round(sec * 1000), 100, 60000);
+      // input em milissegundos
+      const ms = Number(String(t.value).replace(',', '.'));
+      if (Number.isFinite(ms) && ms > 0) {
+        state.settings.intervalMs = clamp(Math.round(ms), 100, 60000);
         saveSettings();
         updateSettingsSheetUI();
       }
