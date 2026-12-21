@@ -3796,6 +3796,81 @@ function enterAppFullscreen() {
   return Promise.resolve(p).then(() => true).catch(() => false);
 }
 
+
+async function ensureSaveSetup(openCameraAfter){
+  const hasFS = !!window.showDirectoryPicker;
+  let root = null;
+  try { root = state.saveDirHandle || await getSavedDirHandle(); } catch(_) {}
+  let folderOk = false;
+  if (hasFS) {
+    try { folderOk = !!(root && await ensureDirPermission(root, true)); } catch(_) { folderOk = false; }
+    if (folderOk) { state.saveDirHandle = root; try{ await root.getDirectoryHandle('km',{create:true}); }catch(_){} }
+  } else {
+    folderOk = true;
+  }
+
+  return await new Promise((resolve)=>{
+    const folderLabel = folderOk ? 'Pasta autorizada: Downloads/km (OK)' : 'Pasta não configurada';
+    const folderColor = folderOk ? '#34D399' : '#F59E0B';
+    openModal('<div class="modal-card">'
+      + '<div class="modal-head"><b>Antes de abrir a câmera</b></div>'
+      + '<div class="muted small">Defina onde salvar. O sistema vai usar <code>Downloads/km/DD-MM-AAAA</code> e salvar em silêncio.</div>'
+      + '<div id="setupStatus" style="margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:' + folderColor + ';font-weight:700">' + folderLabel + '</div>'
+      + '<div class="muted small" id="setupHint" style="margin-top:10px">' + (folderOk ? 'Tudo certo. Você pode continuar ou trocar a pasta.' : 'Toque em "Escolher pasta Downloads" para autorizar o salvamento automático.') + '</div>'
+      + '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">'
+      + (folderOk ? '<button class="primary-btn sm" id="btnContinueSetup" style="flex:1">Continuar</button>' : '<button class="primary-btn sm" id="btnPickFolderSetup" style="flex:1">Escolher pasta Downloads</button>')
+      + '<button class="secondary-btn" id="btnChangeFolderSetup" style="flex:1">' + (folderOk ? 'Trocar pasta' : 'Agora não') + '</button>'
+      + '</div></div>');
+    hydrateIcons(dom.modalWrap);
+    const statusEl = dom.modalWrap.querySelector('#setupStatus');
+    const hintEl = dom.modalWrap.querySelector('#setupHint');
+    const setStatus = (t,c)=>{ if(statusEl){ statusEl.textContent=t; if(c) statusEl.style.color=c; } };
+
+    const doPerms = async ()=>{
+      try{ startGeoWatch(true); }catch(_){}
+      try{ if ('Notification' in window && Notification.permission==='default') await Notification.requestPermission(); }catch(_){}
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          const tmp = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: true });
+          try { tmp.getTracks().forEach(t=>t.stop()); } catch(_) {}
+        }
+      } catch(_) {}
+      updateSettingsSheetUI();
+    };
+
+    const chooseFolder = async ()=>{
+      setStatus('Aguardando seleção da pasta Downloads...', '#F59E0B');
+      const picked = await pickSaveFolder();
+      if (picked) {
+        await ensureDirPermission(picked, true);
+        try{ await picked.getDirectoryHandle('km',{create:true}); }catch(_){}
+        state.saveDirHandle = picked;
+        updateFolderStatus();
+        setStatus('Pasta autorizada: Downloads/km (OK)', '#34D399');
+        if (hintEl) hintEl.textContent = 'Tudo certo. Pode continuar.';
+        return true;
+      }
+      setStatus(folderOk ? 'Pasta autorizada: Downloads/km (OK)' : 'Pasta não configurada', folderOk ? '#34D399' : '#F59E0B');
+      return false;
+    };
+
+    const cont = dom.modalWrap.querySelector('#btnContinueSetup');
+    const pick = dom.modalWrap.querySelector('#btnPickFolderSetup');
+    const change = dom.modalWrap.querySelector('#btnChangeFolderSetup');
+
+    if (cont) cont.addEventListener('click', async ()=>{ await doPerms(); closeModal(); resolve(true); });
+    if (pick) pick.addEventListener('click', async ()=>{ const ok = await chooseFolder(); if (ok){ await doPerms(); closeModal(); resolve(true); } });
+    if (change) change.addEventListener('click', async ()=>{
+      if (folderOk) {
+        const ok = await chooseFolder();
+        if (ok) { await doPerms(); closeModal(); resolve(true); }
+      } else {
+        // permitir seguir sem pasta (fallback download) mas sem travar; mas usuário pediu forçar antes da câmera
+        setStatus('Selecione a pasta para continuar.', '#F59E0B');
+      }
+    });
+  });
+}
 function bindEvents() {
   hydrateIcons(document);
   window.addEventListener('load', () => { try { enterAppFullscreen(); } catch (_) {} });
@@ -3809,7 +3884,12 @@ function bindEvents() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') fsRequest();
   }, true);
-  dom.btnStartCamera.addEventListener('click', async () => { enterAppFullscreen(); await startCamera(); });
+  dom.btnStartCamera.addEventListener('click', async () => {
+    enterAppFullscreen();
+    const ok = await ensureSaveSetup(true);
+    if (!ok) return;
+    await startCamera();
+  });
 
   // toque na imagem da câmera: tenta foco automático/exposição no ponto
   const focusTap = async (ev) => {
@@ -3992,59 +4072,7 @@ async function boot() {
   await Promise.allSettled([pBases, pRecover, pDir]);
   updateFolderStatus();
   await refreshGallery();
-  // Solicitar permissões/pasta no início (gesto do usuário)
-  try {
-    const setupKey = 'kmreport_web_setup_done_v2';
-    const hasFS = !!window.showDirectoryPicker;
-    const needFolder = hasFS && !state.saveDirHandle;
-    const needGeo = ('geolocation' in navigator);
-    const needNotif = ('Notification' in window) && Notification.permission === 'default';
-
-    // Sempre pedir no início até ficar pronto (pasta + permissões) para evitar interrupções/downloads
-    if (needFolder || needGeo || needNotif || localStorage.getItem(setupKey) !== '1') {
-      openModal('<div class="modal-card">'
-        + '<div class="modal-head"><b>Configurar KmReport</b></div>'
-        + '<div class="muted small">Toque em <b>Permitir</b> para liberar Localização' + (('Notification' in window) ? '/Notificações' : '') + ' e configurar o salvamento automático.<br><br>O sistema vai criar/usar a pasta <code>Downloads/km/DD-MM-AAAA</code> e salvar em silêncio (sem avisos de download).<br><small>Câmera/Microfone serão pedidos ao abrir a câmera.</small></div>'
-        + '<div id="setupStatus" class="muted small" style="margin-top:10px"></div>'
-        + '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">'
-        + '<button class="primary-btn sm" id="btnAllowSetup" style="flex:1">Permitir</button>'
-        + '</div></div>');
-      hydrateIcons(dom.modalWrap);
-      const statusEl = dom.modalWrap.querySelector('#setupStatus');
-      const setStatus = (t)=>{ if(statusEl) statusEl.textContent=t; };
-
-      const ensureFolderAuto = async ()=>{
-        if (!hasFS) return true;
-        let root = state.saveDirHandle || await getSavedDirHandle();
-        if (root && await ensureDirPermission(root, true)) { state.saveDirHandle = root; try{ await root.getDirectoryHandle('km',{create:true}); }catch(_){} return true; }
-        // Uma única permissão (gesto do usuário) para salvar automaticamente em Downloads/km/DD-MM-AAAA
-        setStatus('Confirme o acesso à pasta Downloads para salvar automaticamente em Downloads/km/...');
-        const picked = await pickSaveFolder();
-        if (picked) { await ensureDirPermission(picked, true); try{ await picked.getDirectoryHandle('km',{create:true}); }catch(_){} state.saveDirHandle=picked; updateFolderStatus(); return true; }
-        return false;
-      };
-
-      const allow = dom.modalWrap.querySelector('#btnAllowSetup');
-      if (allow) allow.addEventListener('click', async ()=>{
-        try{ setStatus('Configurando salvamento...'); }catch(_){}
-        // Primeiro o acesso à pasta (gesto direto) para evitar bloqueio do navegador
-        const okFolder = await ensureFolderAuto();
-        try{ setStatus('Solicitando permissões...'); }catch(_){}
-        try{ startGeoWatch(true); }catch(_){}
-        try{ if ('Notification' in window && Notification.permission==='default') await Notification.requestPermission(); }catch(_){}
-        // Pré-autoriza câmera/microfone para evitar interrupções depois (para e libera imediatamente)
-        try {
-          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            const tmp = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: true });
-            try { tmp.getTracks().forEach(t=>t.stop()); } catch(_) {}
-          }
-        } catch(_) {}
-        updateSettingsSheetUI(); updateFolderStatus();
-        if (okFolder || !hasFS) { try{ localStorage.setItem(setupKey,'1'); }catch(_){} closeModal(); }
-        else { setStatus('Acesso à pasta não confirmado. Toque em Permitir para salvar automaticamente em Downloads/km.'); }
-      });
-    }
-  } catch(_) {}
+  // Setup é solicitado ao tocar em Abrir câmera (com opção de trocar pasta).
   if (state.program.armed) evaluateProgram();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
