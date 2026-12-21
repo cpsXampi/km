@@ -1,0 +1,20 @@
+{
+  "name": "KmReport — KM da rodovia, GPS e relatório em PDF",
+  "short_name": "KmReport",
+  "description": "Câmera com KM da rodovia, GPS, foto, vídeo e relatório contínuo em PDF, 100% offline no aparelho.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#0B1020",
+  "background_color": "#0B1020",
+  "categories": ["navigation", "utilities", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
