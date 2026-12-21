@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KmReport">
-<meta name="description" content="KmReport 4.0 na web — fotos, relatórios em PDF e vídeos com KM da rodovia, GPS, data/hora e etiqueta. Funciona offline após aberto.">
-<title>KmReport 4.0 — Web</title>
+<meta name="description" content="KmReport na web — fotos, relatórios em PDF e vídeos com KM da rodovia, GPS, data/hora e etiqueta. Versão web completa, offline e em tela cheia.">
+<title>KmReport — Web</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -326,7 +326,7 @@ button{cursor:pointer}
     <div class="home-content">
       <header class="home-head">
         <div class="logo-mark">KM</div>
-        <div class="brand-name">KmReport <small id="homeVer">3.6 · web</small></div>
+        <div class="brand-name">KmReport <small id="homeVer">web</small></div>
         <div class="spacer"></div>
         <button class="head-btn" id="btnHomeGallery" aria-label="Abrir Galeria">
           <span class="ico" data-icon="gallery"></span><span class="lbl">Galeria</span>
@@ -341,7 +341,7 @@ button{cursor:pointer}
       <div class="home-hero">
         <div class="kicker">KM DA RODOVIA · GPS · 100% OFFLINE</div>
         <h1>KM, GPS e hora<br>em cada registro</h1>
-        <p>Foto, vídeo ou relatório em PDF com o KM da rodovia, GPS, data/hora e etiqueta estampados automaticamente.</p>
+        <p>Foto, vídeo ou relatório em PDF com o KM da rodovia, GPS, data/hora e etiqueta. Mesma proposta do app, direto no navegador.</p>
         <button class="primary-btn" id="btnStartCamera" data-icon="camera"><span>Abrir câmera com KM</span></button>
         <div class="hint">Foto · Relatório em PDF · Vídeo</div>
       </div>
@@ -349,11 +349,13 @@ button{cursor:pointer}
       <div id="homeRecover" class="home-recover hidden"><span class="spinner"></span><span>Recuperando sessão anterior em PDF…</span></div>
 
       <div class="home-links">
-        <a href="download.html">Baixar APK 3.6</a>
+        <a href="KmReport.apk" download>Baixar APK (Android)</a>
         <span>·</span>
-        <a href="apresentacao.html">Vídeos e apresentação</a>
+        <a href="KmReport-video-usuario.mp4" download>Baixar vídeo (usuário)</a>
         <span>·</span>
-        <a href="privacidade.html">Privacidade</a>
+        <a href="KmReport-video-tecnico.mp4" download>Baixar vídeo técnico</a>
+        <span>·</span>
+        <a href="apresentacao.html">Apresentação</a>
         <span>·</span>
         <a href="#" id="btnInstall" class="hidden">Instalar app web</a>
       </div>
@@ -414,6 +416,12 @@ button{cursor:pointer}
 
     <div id="camControls" class="cam-bottom">
       <div id="videoPill" class="video-pill hidden"></div>
+      <div id="pttWrap" class="hidden" style="margin-bottom:8px;display:flex;justify-content:center">
+        <button id="btnPtt" style="border:1px solid rgba(255,255,255,.13);background:rgba(11,16,32,.85);color:#F1F5F9;border-radius:16px;padding:10px 14px;font-weight:800;font-size:10px;letter-spacing:.4px;min-width:190px;touch-action:none;user-select:none">
+          <div id="pttTitle">SEGURE P/ NARRAR</div>
+          <div id="pttSub" style="font-size:8px;font-weight:600;color:#8C9AB8;margin-top:2px">áudio só enquanto segurar</div>
+        </button>
+      </div>
       <div id="reportCard" class="report-card hidden">
         <div class="top">
           <div style="flex:1;min-width:0">
@@ -427,6 +435,7 @@ button{cursor:pointer}
           <span id="repSaved" class="saved">0 PDF(s) salvos</span>
         </div>
       </div>
+      <div style="text-align:center;color:#8C9AB8;font-size:8px;font-weight:700;letter-spacing:1.2px;margin-bottom:4px">MODO</div>
       <div id="modeSeg" class="mode-seg">
         <button class="mode-btn active" data-mode="foto">Foto</button>
         <button class="mode-btn" data-mode="pdf">Relatório</button>
@@ -463,6 +472,7 @@ button{cursor:pointer}
         <button class="gal-act" id="btnGalleryShare" data-icon="share"><span>Compartilhar</span></button>
         <button class="gal-act" id="btnGalleryCopy" data-icon="copy"><span>Copiar</span></button>
         <button class="gal-act" id="btnGalleryCrop" data-icon="crop"><span>Recortar</span></button>
+        <button class="gal-act" id="btnGalleryPdf" data-icon="pdf"><span>PDF</span></button>
         <button class="gal-act" id="btnGalleryZip" data-icon="zip"><span>ZIP</span></button>
       </div>
       <div class="gal-selrow">
@@ -525,7 +535,7 @@ button{cursor:pointer}
             <div class="set-row"><div><b>Mostrar GPS e coordenadas</b><span>Precisão e latitude/longitude</span></div><label class="switch"><input type="checkbox" data-toggle="showGps"><i></i></label></div>
             <div class="set-row"><div><b>Fora da rodovia: mostrar KM de referência</b><span>Mostra o KM do ponto da rodovia mais próximo de você (acima de 300 m da base)</span></div><label class="switch"><input type="checkbox" data-toggle="showKmFar"><i></i></label></div>
             <div class="set-row"><div><b>Fora da rodovia: distância + endereço</b><span>Ex.: Distante 850 m (discreto). Na web o endereço de rua não está disponível.</span></div><label class="switch"><input type="checkbox" data-toggle="showOutsideInfo"><i></i></label></div>
-            <div class="set-row"><div><b>Mostrar sentido (Norte/Sul)</b><span>Quando o KM está aumentando indica Sentido Norte; diminuindo, Sentido Sul (opcional e discreto)</span></div><label class="switch"><input type="checkbox" data-toggle="showDirection"><i></i></label></div>
+            <div class="set-row"><div><b>Mostrar sentido do KM</b><span>Indica se a quilometragem está aumentando (↑) ou diminuindo (↓). É a direção do KM, não norte geográfico.</span></div><label class="switch"><input type="checkbox" data-toggle="showDirection"><i></i></label></div>
             <div class="set-row"><div><b>Letras amarelas com contorno leve</b><span>Overlay de fotos, PDFs e vídeos em amarelo com contorno discreto</span></div><label class="switch"><input type="checkbox" data-toggle="yellowOutline"><i></i></label></div>
           </div>
         </div>
@@ -557,7 +567,7 @@ button{cursor:pointer}
 
         <div class="glass-card">
           <div class="row-between"><div class="sec-label" style="margin:0">Bases de KM (CSV)</div><span id="csvBusy" class="muted tiny hidden">Carregando…</span></div>
-          <p class="muted small" style="margin:7px 0 4px">Formato <b>KM;LAT;LONG</b> (vírgula ou ponto). A base da BR-116 já vem incluída.</p>
+          <p class="muted small" style="margin:7px 0 4px">Formato <b>KM;LAT;LONG</b> (vírgula ou ponto). A base da BR-116 já vem incluída. Você pode importar outras rodovias por CSV.</p>
           <div id="csvBases"></div>
           <div style="display:flex;gap:8px;margin-top:10px">
             <button class="secondary-btn" id="btnImportCsv" style="flex:1" data-icon="folder"><span>Importar CSV</span></button>
@@ -567,10 +577,10 @@ button{cursor:pointer}
 
         <div class="glass-card">
           <div class="sec-label">Sobre</div>
-          <p class="muted small" style="margin:0 0 6px">KmReport 4.0 · versão web fiel ao APK: mesma base de KM offline, overlay, relatório em PDF por lote e galeria. Limitações do navegador: gravação de vídeo em WebM/MP4 conforme suporte, endereço de rua indisponível e captura em segundo plano exige a aba aberta.</p>
+          <p class="muted small" style="margin:0 0 6px">KmReport web: mesma proposta do APK, com KM, GPS, data/hora, foto, vídeo, relatório em PDF por lote, galeria e captura programada. No navegador, a captura programada funciona com a página aberta; o vídeo depende do suporte do navegador.</p>
           <div class="link-row">
-            <a class="link-chip" href="download.html">Baixar APK</a>
-            <a class="link-chip" href="apresentacao.html">Vídeos e PPTX</a>
+            <a class="link-chip" href="KmReport.apk">Baixar APK (Android)</a>
+            <a class="link-chip" href="apresentacao.html">Vídeos e apresentação</a>
             <a class="link-chip" href="privacidade.html">Privacidade</a>
             <button class="link-chip warn" id="btnClearData">Apagar dados locais</button>
           </div>
@@ -586,10 +596,10 @@ button{cursor:pointer}
   <div id="toastRoot" class="toast-root"></div>
 </div>
 <script>
-/* KmReport 3.6 — versão web (single-page app). Código-fonte embutido em publish/index.html. */
+/* KmReport — versão web (single-page app). Código-fonte embutido em publish/index.html. */
 'use strict';
 
-const APP_VERSION = '3.6';
+const APP_VERSION = 'web';
 const OUTSIDE_LIMIT_M = 300.0;
 const CELL_DEG = 0.01;
 const SETTINGS_KEY = 'kmreport.settings.v36';
@@ -1027,9 +1037,9 @@ async function removeBase(label) {
    ============================================================ */
 const DEFAULT_SETTINGS = {
   label: '', intervalMs: 200, batchSize: 150,
-  showKm: true, showDate: true, showGps: true, showLabel: true,
+  showKm: true, showDate: true, showGps: true, showLabel: false,
   showKmFar: false, showOutsideInfo: false, showDirection: true, yellowOutline: false,
-  pauseStationary: true, stationaryThresholdKmh: 4, dim: 0
+  pauseStationary: false, stationaryThresholdKmh: 4, dim: 0
 };
 
 function loadSettings() {
@@ -1277,6 +1287,33 @@ function fmtPt(v) {
   if (r % 100 === 0) return String(Math.trunc(r / 100));
   return (r / 100).toFixed(2);
 }
+
+function sanitizeName(name) {
+  return String(name || 'arquivo').replace(/[\\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'arquivo';
+}
+async function ensureJpeg1920(blob, quality) {
+  // Garante JPEG em 1920x1080 para o PDF personalizado (mesmo padrão do relatório).
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = url;
+    });
+    const W = 1920, H = 1080;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    const scale = Math.max(W/iw, H/ih);
+    const sw = W/scale, sh = H/scale;
+    const sx = (iw - sw)/2, sy = (ih - sh)/2;
+    ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    const out = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', quality || 0.92));
+    return out || blob;
+  } finally { URL.revokeObjectURL(url); }
+}
 async function buildPdf(blobs) {
   if (!blobs || !blobs.length) throw new Error('sem imagens');
   const n = blobs.length;
@@ -1386,7 +1423,7 @@ if (typeof module !== 'undefined' && module.exports) {
    ============================================================ */
 const dom = {};
 const cam = {
-  stream: null, audioStream: null, ready: false, starting: false,
+  stream: null, audioStream: null, audioTrack: null, ready: false, starting: false,
   mediaRecorder: null, recStream: null, recChunks: [],
   snapCanvas: null, snapCtx: null
 };
@@ -1414,7 +1451,7 @@ function cacheDom() {
     'brightVal', 'btnBrightSystem', 'camFallback', 'fallbackTitle', 'fallbackText', 'btnRetryCamera', 'btnFallbackBack', 'camControls',
     'videoPill', 'reportCard', 'repLote', 'repCount', 'repBar', 'btnExtraPhoto', 'repState', 'repSaved', 'modeSeg', 'btnCamSettings',
     'shutterSlot', 'btnCamBack', 'finalOverlay', 'finalText', 'btnGalleryBack', 'galleryCount', 'btnGallerySelect', 'galleryContent',
-    'galleryToolbar', 'btnGalleryDelete', 'btnGalleryDownload', 'btnGalleryShare', 'btnGalleryCopy', 'btnGalleryCrop', 'btnGalleryZip',
+    'galleryToolbar', 'btnGalleryDelete', 'btnGalleryDownload', 'btnGalleryShare', 'btnGalleryCopy', 'btnGalleryCrop', 'btnGalleryPdf', 'btnGalleryZip',
     'gallerySelInfo', 'btnGallerySelectAll', 'btnGalleryCancelSel', 'sheetWrap', 'sheetScroll', 'btnCloseSheet', 'progChip', 'progStart',
     'progEnd', 'progStatus', 'btnArmProgram', 'btnCancelProgram', 'setLabel', 'setInterval', 'setBatch', 'csvBusy', 'csvBases',
     'btnImportCsv', 'csvFileInput', 'btnImportSample', 'btnAskNotif', 'btnAskGeo', 'btnClearData', 'modalWrap', 'flash', 'toastRoot',
@@ -1746,8 +1783,9 @@ async function startCamera(opts) {
 function stopCamera() {
   if (renderRaf != null) { cancelAnimationFrame(renderRaf); renderRaf = null; }
   try { if (cam.stream) cam.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+  try { if (cam.audioTrack) cam.audioTrack.stop(); } catch (_) {}
   try { if (cam.audioStream) cam.audioStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
-  cam.stream = null; cam.audioStream = null; cam.ready = false;
+  cam.stream = null; cam.audioStream = null; cam.audioTrack = null; cam.ready = false;
   try { dom.camVideo.srcObject = null; } catch (_) {}
   dom.camRec.classList.add('hidden');
   dom.camFallback.classList.add('hidden');
@@ -1762,8 +1800,11 @@ function resetCleanTimer() {
   if (state.clean) { state.clean = false; dom.screenCamera.classList.remove('clean'); }
   clearTimeout(cleanTimer);
   if (state.screen !== 'camera') return;
+  const keep = (state.video && state.video.recording && state.video.narrating && state.video.audioAvailable);
+  if (keep) return;
   cleanTimer = setTimeout(() => {
-    if (state.screen === 'camera' && cam.ready && !sheetOpen() && modalWrapOpen() === false && dom.brightPanel.classList.contains('hidden')) {
+    const keepNow = (state.video && state.video.recording && state.video.narrating && state.video.audioAvailable);
+    if (state.screen === 'camera' && cam.ready && !keepNow && !sheetOpen() && modalWrapOpen() === false && dom.brightPanel.classList.contains('hidden')) {
       state.clean = true;
       dom.screenCamera.classList.add('clean');
       closeBrightPanel();
@@ -2055,11 +2096,19 @@ async function startVideo() {
   const d = new Date();
   const ext = mime.includes('mp4') ? 'mp4' : 'webm';
   const name = 'VIDEO_KM_' + tag + '_' + stamp(d) + '.' + ext;
+  cam.audioTrack = null;
+  cam.audioStream = null;
   try {
-    cam.audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  } catch (_) { cam.audioStream = null; }
+    cam.audioStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const tracks = cam.audioStream.getAudioTracks();
+    if (tracks && tracks[0]) {
+      cam.audioTrack = tracks[0];
+      cam.audioTrack.enabled = false; // PTT: começa mudo
+    }
+  } catch (_) { cam.audioStream = null; cam.audioTrack = null; }
   if (!cam.ready || state.screen !== 'camera') {
     if (cam.audioStream) { try { cam.audioStream.getTracks().forEach((t) => t.stop()); } catch (_) {} cam.audioStream = null; }
+    cam.audioTrack = null;
     return;
   }
   const recCanvas = dom.camRec;
@@ -2069,12 +2118,13 @@ async function startVideo() {
   catch (e) {
     recCanvas.classList.add('hidden');
     if (cam.audioStream) { try { cam.audioStream.getTracks().forEach((t) => t.stop()); } catch (_) {} cam.audioStream = null; }
+    cam.audioTrack = null;
     toast('Falha ao iniciar captura de vídeo', 'error', 3000);
     return;
   }
   cam.recStream = stream;
-  if (cam.audioStream) {
-    cam.audioStream.getAudioTracks().forEach((t) => { try { stream.addTrack(t); } catch (_) {} });
+  if (cam.audioTrack) {
+    try { stream.addTrack(cam.audioTrack); } catch (_) {}
   }
   let rec;
   try {
@@ -2085,19 +2135,21 @@ async function startVideo() {
       recCanvas.classList.add('hidden');
       try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
       if (cam.audioStream) { try { cam.audioStream.getTracks().forEach((t) => t.stop()); } catch (_) {} cam.audioStream = null; }
+      cam.audioTrack = null;
       cam.recStream = null;
       toast('Gravador de vídeo não suportado neste navegador', 'error', 3000);
       return;
     }
   }
   cam.recChunks = [];
-  Object.assign(vv, { recording: true, saving: false, elapsedMs: 0, startedAt: Date.now(), name, mime, kmText, kmTag: tag, ext });
+  Object.assign(vv, { recording: true, saving: false, elapsedMs: 0, startedAt: Date.now(), name, mime, kmText, kmTag: tag, ext, narrating:false, audioAvailable: !!cam.audioTrack });
   rec.ondataavailable = (e) => { if (e.data && e.data.size) cam.recChunks.push(e.data); };
   rec.onerror = (e) => { console.warn('MediaRecorder', e); };
   rec.onstop = async () => {
     clearInterval(videoTimer); videoTimer = null;
+    try { if (cam.audioTrack) cam.audioTrack.enabled = false; } catch (_) {}
     try { if (cam.audioStream) cam.audioStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
-    cam.audioStream = null;
+    cam.audioStream = null; cam.audioTrack = null;
     try { if (cam.recStream) cam.recStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
     cam.recStream = null;
     recCanvas.classList.add('hidden');
@@ -2114,7 +2166,7 @@ async function startVideo() {
         toast('✓ Vídeo salvo · km/' + dayFolder(stopD) + '/' + vv.name, 'ok', 2800);
       } catch (e) { console.warn('salvar vídeo', e); toast('Falha ao salvar vídeo', 'error', 3000); }
     }
-    vv.recording = false; vv.saving = false; vv.elapsedMs = 0;
+    vv.recording = false; vv.saving = false; vv.elapsedMs = 0; vv.narrating = false;
     updateCameraUI(); updateHomeUI();
     evaluateProgram();
   };
@@ -2590,6 +2642,24 @@ function updateCameraUI() {
   dom.btnCamSettings.disabled = !!(r.active || r.finalizing || state.video.recording || state.video.saving);
   dom.finalOverlay.classList.toggle('hidden', !r.finalizing);
   if (r.finalizing) dom.finalText.textContent = 'Salvando ' + (r.items ? r.items.length : 0) + ' quadro(s) em PDF…';
+  const pttWrap = $('pttWrap');
+  if (pttWrap) {
+    const showPtt = !!(state.video.recording);
+    pttWrap.classList.toggle('hidden', !showPtt);
+    const btn = $('btnPtt');
+    const title = $('pttTitle');
+    const sub = $('pttSub');
+    if (btn && title && sub) {
+      const av = !!state.video.audioAvailable;
+      const narr = !!state.video.narrating;
+      btn.style.background = !av ? 'rgba(11,16,32,.6)' : (narr ? 'rgba(255,90,110,.92)' : 'rgba(11,16,32,.85)');
+      btn.style.borderColor = narr ? 'rgba(255,90,110,.9)' : 'rgba(255,255,255,.13)';
+      btn.style.color = !av ? '#8C9AB8' : '#F1F5F9';
+      title.textContent = !av ? 'SEM MICROFONE' : (narr ? '● NARRANDO' : 'SEGURE P/ NARRAR');
+      sub.textContent = !av ? 'toque para ver como ativar' : (narr ? 'solte para silenciar' : 'áudio só enquanto segurar');
+      sub.style.color = narr ? 'rgba(255,255,255,.9)' : '#8C9AB8';
+    }
+  }
   dom.hudMinimal.classList.toggle('hidden', !state.clean);
   renderProgramBanners();
   updateMinimalStatus();
@@ -3226,6 +3296,24 @@ function bindGalleryEvents() {
     const items = selectedGalleryItems();
     if (items.length === 1 && items[0].kind === 'photo') openCropModal(items[0]);
   });
+  dom.btnGalleryPdf.addEventListener('click', async () => {
+    const items = selectedGalleryItems().filter((it) => it.kind === 'photo');
+    if (!items.length) { toast('Selecione apenas fotos para gerar o PDF', 'info', 2400); return; }
+    const title = prompt('Título do relatório (opcional):', 'Relatorio_Personalizado') || 'Relatorio_Personalizado';
+    toast('Gerando PDF personalizado…', 'info', 1800);
+    try {
+      const blobs = [];
+      for (const it of items) {
+        blobs.push(await ensureJpeg1920(it.blob, 0.92));
+      }
+      const pdf = await buildPdf(blobs);
+      const name = sanitizeName(title).replace(/\.pdf$/i,'') + '_' + stamp(new Date()) + '.pdf';
+      await FilesRepo.add({ name, day: dayFolder(new Date()), kind: 'pdf', mime: 'application/pdf', blob: pdf, km: '', created: Date.now() });
+      toast('✓ PDF personalizado salvo na galeria', 'ok', 2800);
+      state.selectionMode = false; state.gallerySelection.clear();
+      await refreshGallery();
+    } catch (e) { console.warn(e); toast('Falha ao gerar PDF personalizado', 'error', 3000); }
+  });
   dom.btnGalleryZip.addEventListener('click', async () => {
     let items = selectedGalleryItems();
     if (!items.length) items = state.galleryItems.slice();
@@ -3275,6 +3363,28 @@ function bindEvents() {
   dom.btnHomeSettings.addEventListener('click', openSheet);
   dom.btnCamBack.addEventListener('click', goHome);
   dom.btnCamSettings.addEventListener('click', openSheet);
+  // PTT (narração no vídeo): áudio só enquanto segura
+  const setNarrating = (on) => {
+    const vv = state.video;
+    if (!vv.recording) return;
+    if (!vv.audioAvailable) {
+      toast('Sem microfone. Permita o microfone no navegador e grave novamente.', 'info', 2800);
+      return;
+    }
+    vv.narrating = !!on;
+    try { if (cam.audioTrack) cam.audioTrack.enabled = !!on; } catch (_) {}
+    updateCameraUI();
+  };
+  const ptt = document.getElementById('btnPtt');
+  if (ptt) {
+    const down = (ev) => { if (!state.video.recording) return; ev.preventDefault(); setNarrating(true); };
+    const up = (ev) => { if (!state.video.recording) return; ev.preventDefault(); setNarrating(false); };
+    ptt.addEventListener('pointerdown', down);
+    ptt.addEventListener('pointerup', up);
+    ptt.addEventListener('pointerleave', up);
+    ptt.addEventListener('pointercancel', up);
+    ptt.addEventListener('click', (ev) => { if (state.video.recording && !state.video.audioAvailable) { ev.preventDefault(); toast('Sem microfone. Permita o microfone no navegador e grave novamente.', 'info', 2800); } });
+  }
   dom.btnShutterSlot = dom.shutterSlot;
   dom.shutterSlot.addEventListener('click', (e) => {
     const r = state.report, v = state.video;
