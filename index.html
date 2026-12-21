@@ -1027,7 +1027,7 @@ async function importCsvText(name, text) {
   bases.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || a.label.localeCompare(b.label));
   updateSettingsSheetUI();
   updateHud();
-  toast('✓ Base ' + label + ' importada · ' + parsed.km.length.toLocaleString('pt-BR') + ' pontos', 'ok', 3200);
+  /* sem toast */
   evaluateProgram();
 }
 
@@ -1048,7 +1048,7 @@ async function removeBase(label) {
   await DB.del('bases', label);
   updateSettingsSheetUI();
   updateHud();
-  toast('Base ' + label + ' removida', 'info', 2400);
+  /* sem toast */
 }
 
 /* ============================================================
@@ -1542,7 +1542,7 @@ function downloadBlob(blob, name) {
     document.body.appendChild(a); a.click();
     setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) {} }, 60000);
     return true;
-  } catch (e) { console.warn('download', e); toast('Falha ao baixar arquivo', 'error'); return false; }
+  } catch (e) { console.warn('download', e); /* falha download silenciosa no toast */ return false; }
 }
 
 // --- Salvamento em disco (Downloads/km/DD-MM-AAAA) ---
@@ -1583,7 +1583,7 @@ async function pickSaveFolder(){
     const handle = await window.showDirectoryPicker({ mode:'readwrite' });
     await fsDbSet('dir', handle);
     state.saveDirHandle = handle;
-    toast('✓ Pasta de saída configurada', 'ok', 2200);
+    /* sem toast */
     return handle;
   } catch(e) {
     if (e && e.name === 'AbortError') return null;
@@ -1960,8 +1960,7 @@ function setReportPaused(p) {
   if (r.paused === p) return;
   r.paused = p;
   if (state.program.armed) state.program.pausedStationary = p && !!state.program.running;
-  if (p) toast('Captura pausada · veículo parado (retoma acima de ' + state.settings.stationaryThresholdKmh + ' km/h)', 'info', 2800);
-  else toast('Captura retomada · em movimento', 'ok', 2000);
+  // sem toast de pausa/retomada para não poluir
   updateCameraUI();
   updateHomeUI();
 }
@@ -2203,7 +2202,7 @@ async function takePhoto(extra) {
     const name = (extra ? 'FOTO_EXTRA_KM_' : 'FOTO_KM_') + tag + '_' + stamp(d) + '.jpg';
     const day = dayFolder(d);
     await savePhotoBlob(blob, name, { day, km: kmText });
-    toast('✓ Foto salva em Downloads/km/' + day + '/' + name, 'ok', 2600);
+    /* foto salva sem toast para não poluir no celular */
   } catch (e) {
     console.warn('takePhoto', e);
     toast('Falha ao capturar foto', 'error', 2600);
@@ -2256,7 +2255,7 @@ async function flushBatch(force) {
       r.saved += 1;
       r.total += chunk.length;
       r.count = r.items.length;
-      toast('✓ Lote ' + batchNo + ' salvo · ' + chunk.length + ' páginas · ' + fname, 'ok', 3000);
+      /* lote salvo sem toast para não poluir no celular */
       updateCameraUI();
     }
   } finally {
@@ -2372,11 +2371,7 @@ async function stopReport(opts) {
   r.total = 0;
   updateCameraUI();
   updateHomeUI();
-  if (!opts.silent) {
-    if (opts.reason === 'program-end') toast('Captura programada concluída · ' + pdfCount + ' PDF(s)', 'ok', 3200);
-    else if (opts.reason === 'cancel') { /* cancelProgram mostra o aviso */ }
-    else toast('Relatório finalizado · ' + pdfCount + ' PDF(s)', 'ok', 2800);
-  }
+  // sem toast de salvamento/finalização para não poluir a tela (status já aparece na UI)
   evaluateProgram();
 }
 
@@ -2414,7 +2409,7 @@ async function recoverPreviousSession() {
   } catch (e) { console.warn('recoverPreviousSession', e); }
   state.recovering = false;
   updateHomeUI();
-  if (recovered > 0) toast('✓ Sessão anterior recuperada · ' + recovered + ' PDF(s)', 'ok', 3400);
+  if (recovered > 0) console.log('Sessão anterior recuperada', recovered);
 }
 
 /* ============================================================
@@ -2507,7 +2502,7 @@ async function startVideo() {
         const stopD = new Date();
         const dayV = dayFolder(stopD);
         await saveFileToDevice(blob, vv.name, dayV, { autoDownload: true });
-        toast('✓ Vídeo salvo em Downloads/km/' + dayV + '/' + vv.name, 'ok', 2800);
+        /* vídeo salvo sem toast para não poluir no celular */
       } catch (e) { console.warn('salvar vídeo', e); toast('Falha ao salvar vídeo', 'error', 3000); }
     }
     vv.recording = false; vv.saving = false; vv.elapsedMs = 0; vv.narrating = false;
@@ -3279,7 +3274,7 @@ function confirmClearData() {
       await loadBases();
       updateHud(); updateCameraUI(); updateHomeUI(); updateSettingsSheetUI({ progInputs: true });
       if (state.screen === 'gallery') renderGallery();
-      toast('Dados locais apagados', 'ok', 2400);
+      /* sem toast */
     });
 }
 
@@ -3457,7 +3452,7 @@ async function copyImage(item) {
     c.getContext('2d').drawImage(bmp, 0, 0);
     const png = await new Promise((res) => c.toBlob(res, 'image/png'));
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-    toast('✓ Imagem copiada para a área de transferência', 'ok', 2400);
+    /* sem toast */
   } catch (e) {
     console.warn('copy', e);
     toast('Não foi possível copiar — use Baixar ou Compartilhar', 'error', 3000);
@@ -3475,7 +3470,7 @@ async function downloadZip(items) {
     }));
     const blob = await buildZip(entries);
     downloadBlob(blob, 'KmReport_' + dayFolder(new Date()) + '.zip');
-    toast('✓ ZIP gerado · ' + items.length + ' arquivo(s) · pasta km/DD-MM-AAAA preservada', 'ok', 3000);
+    /* sem toast */
   } catch (e) { console.warn('zip', e); toast('Falha ao gerar ZIP', 'error', 3000); }
 }
 
