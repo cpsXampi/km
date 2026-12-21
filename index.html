@@ -3865,8 +3865,10 @@ async function ensureSaveSetup(openCameraAfter){
         const ok = await chooseFolder();
         if (ok) { await doPerms(); closeModal(); resolve(true); }
       } else {
-        // permitir seguir sem pasta (fallback download) mas sem travar; mas usuário pediu forçar antes da câmera
-        setStatus('Selecione a pasta para continuar.', '#F59E0B');
+        // fallback para não travar o usuário
+        await doPerms();
+        closeModal();
+        resolve(true);
       }
     });
   });
@@ -3885,10 +3887,11 @@ function bindEvents() {
     if (e.key === 'Enter' || e.key === ' ') fsRequest();
   }, true);
   dom.btnStartCamera.addEventListener('click', async () => {
-    enterAppFullscreen();
-    const ok = await ensureSaveSetup(true);
+    try { enterAppFullscreen(); } catch(_) {}
+    let ok = true;
+    try { ok = await ensureSaveSetup(true); } catch (e) { console.warn('ensureSaveSetup', e); ok = true; }
     if (!ok) return;
-    await startCamera();
+    try { await startCamera(); } catch (e) { console.warn('startCamera', e); try { showFallback(e); } catch(_){} }
   });
 
   // toque na imagem da câmera: tenta foco automático/exposição no ponto
