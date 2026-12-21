@@ -305,6 +305,11 @@ button{cursor:pointer}
 .crop-handle[data-h=sw]{left:-13px;bottom:-13px}
 .crop-handle[data-h=se]{right:-13px;bottom:-13px}
 .cam-off .hud-top,.cam-off .cam-bottom,.cam-off .minimal-hud,.cam-off .cam-banner-wrap{display:none!important}
+.clean .hud-top .date-card,.clean .hud-top .label-pill,.clean .hud-top .btn-bright,.clean .cam-bottom .mode-seg,.clean .cam-bottom .action-row,.clean .cam-bottom #reportCard,.clean .cam-bottom #videoPill,.clean .cam-bottom #pttWrap{display:none!important}
+.clean .hud-top{padding-top:calc(var(--safe-t) + 8px)}
+.clean .hud-top .km-card{display:block!important;opacity:1}
+.clean .cam-bottom{padding-bottom:calc(var(--safe-b) + 8px)}
+
 .toast-root{position:absolute;z-index:95;left:12px;right:12px;bottom:calc(var(--safe-b) + 86px);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .toast-root.cam-mode{bottom:calc(var(--safe-b) + 258px)}
 .toast{max-width:94%;background:rgba(15,23,42,.96);border:1px solid rgba(34,211,238,.42);color:var(--text);border-radius:16px;padding:10px 14px;font-size:12px;font-weight:600;line-height:1.4;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
@@ -359,7 +364,7 @@ button{cursor:pointer}
         <span>·</span>
         <a href="#" id="btnInstall" class="hidden">Instalar app web</a>
       </div>
-      <div class="home-foot">Arquivos serão salvos em: Galeria do navegador · km/DD-MM-AAAA (exporte em ZIP)</div>
+      <div class="home-foot">Arquivos serão salvos em: <b>Downloads/km/DD-MM-AAAA</b> (no Android/navegador compatível) · também ficam na Galeria deste app</div>
     </div>
   </section>
 
@@ -462,7 +467,10 @@ button{cursor:pointer}
     <div class="gal-head">
       <button class="icon-btn" id="btnGalleryBack" data-icon="back" aria-label="Voltar"></button>
       <h2>Galeria <span class="sub" id="galleryCount"></span></h2>
-      <button class="secondary-btn" id="btnGallerySelect" style="padding:9px 12px;font-size:12px">Selecionar</button>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="secondary-btn" id="btnGalleryView" style="padding:9px 10px;font-size:12px">Grade</button>
+        <button class="secondary-btn" id="btnGallerySelect" style="padding:9px 12px;font-size:12px">Selecionar</button>
+      </div>
     </div>
     <div id="galleryContent" class="gal-content"></div>
     <div id="galleryToolbar" class="gal-toolbar hidden">
@@ -500,21 +508,16 @@ button{cursor:pointer}
           </div>
           <p class="muted small" style="margin:7px 0 0">Inicia sozinha ao entrar no KM inicial e finaliza ao ultrapassar o KM final. Na web, mantenha esta aba aberta com a tela ligada para a programação funcionar.</p>
           <div class="grid2">
-            <label class="field-label">KM inicial<input id="progStart" class="field-input" inputmode="decimal" placeholder="248,00" autocomplete="off" maxlength="10"></label>
-            <label class="field-label">KM final<input id="progEnd" class="field-input" inputmode="decimal" placeholder="249,00" autocomplete="off" maxlength="10"></label>
+            <label class="field-label">KM inicial<input id="progStart" class="field-input" inputmode="decimal" placeholder="150,00" autocomplete="off" maxlength="10"></label>
+            <label class="field-label">KM final<input id="progEnd" class="field-input" inputmode="decimal" placeholder="170,00" autocomplete="off" maxlength="10"></label>
           </div>
           <div id="progStatus" class="prog-status hidden"></div>
           <button class="primary-btn sm" id="btnArmProgram"><span>Ativar captura programada</span></button>
           <button class="link-danger hidden" id="btnCancelProgram">Cancelar programação</button>
           <div class="hr"></div>
           <div class="set-row">
-            <div><b>Pausar captura quando parado</b><span>Com GPS ativo: pausa abaixo do limite e retoma ao voltar a andar</span></div>
+            <div><b>Pausar captura quando parado</b><span>Quando ativado: pausa abaixo de 3 km/h e retoma quando a velocidade ficar acima de 3 km/h</span></div>
             <label class="switch"><input type="checkbox" data-toggle="pauseStationary"><i></i></label>
-          </div>
-          <div class="chips-row">
-            <span class="muted small">Retomar acima de</span>
-            <button class="chip" data-thr="3">3 km/h</button>
-            <button class="chip" data-thr="4">4 km/h</button>
           </div>
           <p class="muted tiny" style="margin:9px 0 0">No APK Android, com o app fechado o sistema reabre o KmReport ao detectar a faixa (permissões de localização sempre, notificações, alarmes e tela cheia). No navegador, a captura programada só roda com a página aberta.</p>
           <div class="link-row">
@@ -536,7 +539,7 @@ button{cursor:pointer}
             <div class="set-row"><div><b>Fora da rodovia: mostrar KM de referência</b><span>Mostra o KM do ponto da rodovia mais próximo de você (acima de 300 m da base)</span></div><label class="switch"><input type="checkbox" data-toggle="showKmFar"><i></i></label></div>
             <div class="set-row"><div><b>Fora da rodovia: distância + endereço</b><span>Ex.: Distante 850 m (discreto). Na web o endereço de rua não está disponível.</span></div><label class="switch"><input type="checkbox" data-toggle="showOutsideInfo"><i></i></label></div>
             <div class="set-row"><div><b>Mostrar sentido do KM</b><span>Indica se a quilometragem está aumentando (↑) ou diminuindo (↓). É a direção do KM, não norte geográfico.</span></div><label class="switch"><input type="checkbox" data-toggle="showDirection"><i></i></label></div>
-            <div class="set-row"><div><b>Letras amarelas com contorno leve</b><span>Overlay de fotos, PDFs e vídeos em amarelo com contorno discreto</span></div><label class="switch"><input type="checkbox" data-toggle="yellowOutline"><i></i></label></div>
+
           </div>
         </div>
 
@@ -573,6 +576,13 @@ button{cursor:pointer}
             <button class="secondary-btn" id="btnImportCsv" style="flex:1" data-icon="folder"><span>Importar CSV</span></button>
           </div>
           <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" class="hidden">
+        </div>
+
+        <div class="glass-card">
+          <div class="sec-label">Câmera</div>
+          <p class="muted small" style="margin:7px 0 8px">Escolha a câmera do dispositivo (quando disponível).</p>
+          <select id="setCamera" class="field-select"><option value="">Automática (traseira)</option></select>
+          <p class="muted tiny" style="margin:8px 0 0">Dica: toque na imagem da câmera para ajustar o foco automático.</p>
         </div>
 
         <div class="glass-card">
@@ -1038,8 +1048,8 @@ async function removeBase(label) {
 const DEFAULT_SETTINGS = {
   label: '', intervalMs: 200, batchSize: 150,
   showKm: true, showDate: true, showGps: true, showLabel: false,
-  showKmFar: false, showOutsideInfo: false, showDirection: true, yellowOutline: false,
-  pauseStationary: false, stationaryThresholdKmh: 4, dim: 0
+  showKmFar: false, showOutsideInfo: false, showDirection: true, yellowOutline: true,
+  pauseStationary: false, stationaryThresholdKmh: 3, dim: 0, cameraId: ''
 };
 
 function loadSettings() {
@@ -1047,13 +1057,14 @@ function loadSettings() {
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     if (typeof raw.label === 'string') s.label = raw.label.slice(0, 24);
+    if (typeof raw.cameraId === 'string') s.cameraId = raw.cameraId;
     if ([100, 150, 200, 250, 500].includes(Number(raw.intervalMs))) s.intervalMs = Number(raw.intervalMs);
     else if (Number(raw.intervalMs) >= 50 && Number(raw.intervalMs) <= 2000) s.intervalMs = Math.round(Number(raw.intervalMs));
     if (Number(raw.batchSize) >= 1 && Number(raw.batchSize) <= 500) s.batchSize = Math.round(Number(raw.batchSize));
     ['showKm', 'showDate', 'showGps', 'showLabel', 'showKmFar', 'showOutsideInfo', 'showDirection', 'yellowOutline', 'pauseStationary'].forEach((k) => {
       if (typeof raw[k] === 'boolean') s[k] = raw[k];
     });
-    if (raw.stationaryThresholdKmh === 3 || raw.stationaryThresholdKmh === 4) s.stationaryThresholdKmh = raw.stationaryThresholdKmh;
+    s.stationaryThresholdKmh = 3; // regra fixa: pausa < 3 km/h e retoma > 3 km/h
     if (Number.isFinite(Number(raw.dim))) s.dim = clamp(Math.round(Number(raw.dim) / 5) * 5, 0, 60);
   } catch (_) {}
   return s;
@@ -1423,7 +1434,7 @@ if (typeof module !== 'undefined' && module.exports) {
    ============================================================ */
 const dom = {};
 const cam = {
-  stream: null, audioStream: null, audioTrack: null, ready: false, starting: false,
+  stream: null, audioStream: null, audioTrack: null, ready: false, starting: false, deviceId: '', devices: [],
   mediaRecorder: null, recStream: null, recChunks: [],
   snapCanvas: null, snapCtx: null
 };
@@ -1450,10 +1461,10 @@ function cacheDom() {
     'hudMinimal', 'minKm', 'minKmLabel', 'minGpsDot', 'minAcc', 'minOutside', 'minStatus', 'minStatusTxt', 'camBanner', 'brightPanel', 'brightSlider',
     'brightVal', 'btnBrightSystem', 'camFallback', 'fallbackTitle', 'fallbackText', 'btnRetryCamera', 'btnFallbackBack', 'camControls',
     'videoPill', 'reportCard', 'repLote', 'repCount', 'repBar', 'btnExtraPhoto', 'repState', 'repSaved', 'modeSeg', 'btnCamSettings',
-    'shutterSlot', 'btnCamBack', 'finalOverlay', 'finalText', 'btnGalleryBack', 'galleryCount', 'btnGallerySelect', 'galleryContent',
+    'shutterSlot', 'btnCamBack', 'finalOverlay', 'finalText', 'btnGalleryBack', 'galleryCount', 'btnGallerySelect', 'btnGalleryView', 'galleryContent',
     'galleryToolbar', 'btnGalleryDelete', 'btnGalleryDownload', 'btnGalleryShare', 'btnGalleryCopy', 'btnGalleryCrop', 'btnGalleryPdf', 'btnGalleryZip',
     'gallerySelInfo', 'btnGallerySelectAll', 'btnGalleryCancelSel', 'sheetWrap', 'sheetScroll', 'btnCloseSheet', 'progChip', 'progStart',
-    'progEnd', 'progStatus', 'btnArmProgram', 'btnCancelProgram', 'setLabel', 'setInterval', 'setBatch', 'csvBusy', 'csvBases',
+    'progEnd', 'progStatus', 'btnArmProgram', 'btnCancelProgram', 'setLabel', 'setInterval', 'setBatch', 'csvBusy', 'csvBases', 'setCamera',
     'btnImportCsv', 'csvFileInput', 'btnImportSample', 'btnAskNotif', 'btnAskGeo', 'btnClearData', 'modalWrap', 'flash', 'toastRoot',
     'btnExtraPhoto'];
   const map = {
@@ -1733,6 +1744,26 @@ function hideFallback() {
   dom.screenCamera.classList.remove('cam-off');
 }
 
+
+async function refreshCameraDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cams = devices.filter((d) => d.kind === 'videoinput');
+    cam.devices = cams;
+    const sel = dom.setCamera;
+    if (!sel) return;
+    const current = cam.deviceId || state.settings.cameraId || '';
+    const opts = ['<option value="">Automática (traseira)</option>'];
+    cams.forEach((c, i) => {
+      const label = c.label || ('Câmera ' + (i + 1));
+      opts.push('<option value="' + esc(c.deviceId) + '">' + esc(label) + '</option>');
+    });
+    sel.innerHTML = opts.join('');
+    if (current && cams.some((c) => c.deviceId === current)) sel.value = current;
+    else sel.value = '';
+  } catch (_) {}
+}
 async function startCamera(opts) {
   opts = opts || {};
   if (state.recovering) { toast('Recuperando sessão anterior…', 'info', 2200); return false; }
@@ -1749,19 +1780,25 @@ async function startCamera(opts) {
       throw new Error('insecure');
     }
     let stream;
+    const wanted = (cam.deviceId || state.settings.cameraId || '').trim();
+    const videoConstraints = wanted
+      ? { deviceId: { exact: wanted }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }
+      : { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
-        audio: false
-      });
+      stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
     } catch (e1) {
-      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } catch (e2) {
+        throw e2;
+      }
     }
     if (state.screen !== 'camera') { try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {} return false; }
     cam.stream = stream;
     dom.camVideo.srcObject = stream;
     try { await dom.camVideo.play(); } catch (_) {}
     cam.ready = true;
+    await refreshCameraDevices();
     hideFallback();
     startGeoWatch();
     requestWakeLock();
@@ -2242,7 +2279,7 @@ function programBannerHTML() {
     detail = 'KM ' + fmtKm(p.startKm) + ' → ' + fmtKm(p.endKm) + ' · toque em RETOMAR para continuar';
   } else if (p.running && p.pausedStationary) {
     title = 'PAUSADA · VEÍCULO PARADO';
-    detail = 'KM ' + fmtKm(p.startKm) + ' → ' + fmtKm(p.endKm) + ' · retoma acima de ' + state.settings.stationaryThresholdKmh + ' km/h';
+    detail = 'KM ' + fmtKm(p.startKm) + ' → ' + fmtKm(p.endKm) + ' · retoma acima de 3 km/h';
   } else if (p.running) {
     title = 'CAPTURA PROGRAMADA ATIVA';
     detail = 'KM ' + fmtKm(p.startKm) + ' → ' + fmtKm(p.endKm) + ' · capturando e gerando PDFs por lote';
@@ -2406,7 +2443,7 @@ async function armProgramFromInputs() {
   const start = parseKmInput(dom.progStart.value);
   const end = parseKmInput(dom.progEnd.value);
   if (start == null || end == null) {
-    toast('Informe KMs válidos · ex.: 248,00 e 249,00', 'error', 3000);
+    toast('Informe KMs válidos · ex.: 150,00 e 170,00', 'error', 3000);
     return;
   }
   if (end <= start) { toast('O KM final deve ser maior que o KM inicial', 'error', 3000); return; }
@@ -2660,7 +2697,7 @@ function updateCameraUI() {
       sub.style.color = narr ? 'rgba(255,255,255,.9)' : '#8C9AB8';
     }
   }
-  dom.hudMinimal.classList.toggle('hidden', !state.clean);
+  dom.hudMinimal.classList.add('hidden');
   renderProgramBanners();
   updateMinimalStatus();
   updateBrightnessUI();
@@ -3006,31 +3043,39 @@ function renderGallery() {
   revokeGalleryUrls();
   const items = state.galleryItems;
   dom.galleryCount.textContent = items.length ? '(' + items.length + ')' : '';
-  dom.btnGallerySelect.textContent = state.selectionMode ? 'Cancelar' : 'Selecionar';
-  dom.screenGallery.classList.toggle('selection-mode', state.selectionMode);
+  dom.btnGallerySelect.textContent = state.selectionMode ? 'Concluir' : 'Selecionar';
+  const view = state.galleryView || 'grid';
+  if (dom.btnGalleryView) {
+    const labels = {grid:'Grade', compact:'Compacta', large:'Grande', list:'Lista'};
+    dom.btnGalleryView.textContent = labels[view] || 'Grade';
+  }
   if (!items.length) {
-    dom.galleryContent.innerHTML = '<div class="gal-empty">' + ICONS.gallery + '<b>Nenhum arquivo ainda</b><span>Fotos, vídeos e relatórios em PDF aparecem aqui, organizados por data (dd-mm-aaaa).</span></div>';
-    updateGalleryToolbar();
-    return;
-  }
-  const groups = new Map();
-  for (const it of items) {
-    const day = it.day || dayFolder(new Date(it.created || Date.now()));
-    if (!groups.has(day)) groups.set(day, []);
-    groups.get(day).push(it);
-  }
-  let html = '';
-  for (const [day, arr] of groups) {
-    html += '<div class="gal-day">' + esc(day) + ' · ' + arr.length + ' arquivo' + (arr.length > 1 ? 's' : '') + '</div><div class="gal-grid">';
-    for (const it of arr) {
-      const sel = state.gallerySelection.has(it.id);
-      html += '<div class="g-item' + (sel ? ' sel' : '') + '" data-gid="' + it.id + '"><div class="g-thumb">' + thumbFor(it) +
-        '</div><div class="g-body"><div class="g-name">' + esc(it.name) + '</div><div class="g-meta"><span>' +
-        (KIND_LABEL[it.kind] || 'Arquivo') + '</span><span>' + fmtBytes(it.size) + '</span></div></div><div class="g-check">✓</div></div>';
+    dom.galleryContent.innerHTML = '<div class="gal-empty" style="padding:28px 4px"><div class="ic" data-icon="gallery"></div><h3>Nenhum registro ainda</h3><p>Fotos, vídeos e PDFs salvos aparecem aqui, separados por data.</p></div>';
+    hydrateIcons(dom.galleryContent);
+  } else {
+    const groups = groupBy(items, (it) => it.day || 'Outros');
+    let html = '';
+    for (const [day, arr] of groups) {
+      const cls = view === 'list' ? 'g-list' : ('gallery-grid' + (view==='compact' ? ' compact' : view==='large' ? ' large' : ''));
+      html += '<div class="gal-day"><div class="gal-day-head"><b>' + esc(day) + '</b><span>' + arr.length + ' arquivo(s)</span></div><div class="' + cls + '">';
+      for (const it of arr) {
+        const sel = state.gallerySelection.has(it.id);
+        const badge = (it.kind === 'photo' ? 'FOTO' : (it.kind === 'video' ? 'VÍDEO' : 'PDF'));
+        if (view === 'list') {
+          html += '<div class="g-item' + (sel ? ' sel' : '') + '" data-gid="' + it.id + '"><div class="g-thumb">' + thumbFor(it) +
+            '<div class="g-check">' + (sel ? '✓' : '') + '</div></div><div class="g-info"><div class="g-name">' + esc(it.name) + '</div>' +
+            '<div class="g-meta-row"><span>' + badge + ' · KM ' + esc(it.km || '---') + '</span><span>' + esc(timeShort(it.created)) + ' · ' + fmtBytes(it.size||0) + '</span></div></div></div>';
+        } else {
+          html += '<div class="g-item' + (sel ? ' sel' : '') + '" data-gid="' + it.id + '"><div class="g-thumb">' + thumbFor(it) +
+            '<div class="g-check">' + (sel ? '✓' : '') + '</div><div class="g-badge">' + badge + '</div><div class="g-size">' + fmtBytes(it.size || 0) + '</div></div>' +
+            '<div class="g-name">' + esc(it.name) + '</div><div class="g-meta-row"><span>KM ' + esc(it.km || '---') + '</span><span>' + esc(timeShort(it.created)) + '</span></div></div>';
+        }
+      }
+      html += '</div></div>';
     }
-    html += '</div>';
+    dom.galleryContent.innerHTML = html;
+    hydrateIcons(dom.galleryContent);
   }
-  dom.galleryContent.innerHTML = html;
   updateGalleryToolbar();
 }
 
@@ -3351,6 +3396,10 @@ function enterAppFullscreen() {
 
 function bindEvents() {
   hydrateIcons(document);
+  window.addEventListener('load', () => { try { enterAppFullscreen(); } catch (_) {} });
+  const autoFsOnce = () => { enterAppFullscreen().catch(()=>{}); };
+  document.addEventListener('pointerdown', autoFsOnce, { once: true, passive: true });
+  document.addEventListener('touchstart', autoFsOnce, { once: true, passive: true });
   // Qualquer primeiro toque/clique no app entra em tela cheia; se o usuário sair,
   // o próximo toque reentra. O layout CSS também ocupa 100vw x 100dvh sempre.
   const fsRequest = () => { if (!isAppFullscreen()) enterAppFullscreen(); };
@@ -3359,6 +3408,32 @@ function bindEvents() {
     if (e.key === 'Enter' || e.key === ' ') fsRequest();
   }, true);
   dom.btnStartCamera.addEventListener('click', async () => { enterAppFullscreen(); await startCamera(); });
+
+  // toque na imagem da câmera: tenta foco automático/exposição no ponto
+  const focusTap = async (ev) => {
+    if (!cam.ready || !cam.stream) return;
+    const track = cam.stream.getVideoTracks && cam.stream.getVideoTracks()[0];
+    if (!track || !track.getCapabilities || !track.applyConstraints) return;
+    const caps = track.getCapabilities() || {};
+    const adv = {};
+    if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+    else if (Array.isArray(caps.focusMode) && caps.focusMode.includes('single-shot')) adv.focusMode = 'single-shot';
+    if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) adv.exposureMode = 'continuous';
+    if (Array.isArray(caps.whiteBalanceMode) && caps.whiteBalanceMode.includes('continuous')) adv.whiteBalanceMode = 'continuous';
+    // Point of interest when supported
+    if (caps.pointsOfInterest) {
+      const rect = dom.camView.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+      const y = Math.min(1, Math.max(0, (ev.clientY - rect.top) / Math.max(1, rect.height)));
+      adv.pointsOfInterest = [{x, y}];
+    }
+    if (!Object.keys(adv).length) return;
+    try { await track.applyConstraints({ advanced: [adv] }); } catch (_) {
+      try { await track.applyConstraints({ advanced: [{ focusMode: adv.focusMode }].filter(Boolean) }); } catch (_) {}
+    }
+  };
+  dom.camView.addEventListener('click', (ev) => { focusTap(ev); });
+
   dom.btnHomeGallery.addEventListener('click', openGallery);
   dom.btnHomeSettings.addEventListener('click', openSheet);
   dom.btnCamBack.addEventListener('click', goHome);
