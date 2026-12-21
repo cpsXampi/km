@@ -332,7 +332,7 @@ button{cursor:pointer}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:90;transition:opacity .25s}
 #flash.on{opacity:.88;transition:opacity .04s}
 
-.save-flash{position:absolute;left:50%;top:calc(env(safe-area-inset-top, 0px) + 64px);transform:translateX(-50%) translateY(-6px);background:rgba(7,13,28,.72);border:1px solid rgba(52,211,153,.35);color:#DFFFEF;padding:8px 14px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.2px;opacity:0;pointer-events:none;transition:opacity .18s, transform .18s;z-index:35;backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.save-flash{position:absolute;left:50%;top:calc(env(safe-area-inset-top, 0px) + 64px);transform:translateX(-50%) translateY(-6px);background:rgba(7,13,28,.78);border:1px solid rgba(52,211,153,.35);color:#DFFFEF;padding:9px 14px;border-radius:14px;font-size:11px;font-weight:700;letter-spacing:.1px;opacity:0;pointer-events:none;transition:opacity .18s, transform .18s;z-index:35;backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:min(92vw,560px);text-align:center;line-height:1.35}
 .save-flash.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 .clean-status{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom, 0px) + 18px);transform:translateX(-50%);background:rgba(7,13,28,.58);border:1px solid rgba(34,211,238,.28);color:#EAF2FF;padding:8px 14px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.2px;z-index:36;backdrop-filter:blur(6px);max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none;pointer-events:none}
@@ -499,6 +499,7 @@ button{cursor:pointer}
         <button class="gal-act danger" id="btnGalleryDelete" data-icon="trash"><span>Excluir</span></button>
         <button class="gal-act" id="btnGalleryDownload" data-icon="download"><span>Baixar</span></button>
         <button class="gal-act" id="btnGalleryShare" data-icon="share"><span>Compartilhar</span></button>
+        <button class="gal-act" id="btnGalleryWhatsApp" data-icon="whatsapp"><span>WhatsApp</span></button>
         <button class="gal-act" id="btnGalleryCopy" data-icon="copy"><span>Copiar</span></button>
         <button class="gal-act" id="btnGalleryCrop" data-icon="crop"><span>Recortar</span></button>
         <button class="gal-act" id="btnGalleryPdf" data-icon="pdf"><span>PDF</span></button>
@@ -548,6 +549,7 @@ button{cursor:pointer}
           <div class="link-row">
             <button class="link-chip" id="btnAskNotif">Notificações</button>
             <button class="link-chip" id="btnAskGeo">Localização</button>
+            <button class="link-chip" id="btnAskCamMic">Câmera/Microfone</button>
           </div>
         </div>
 
@@ -578,6 +580,11 @@ button{cursor:pointer}
                 <option value="200">200 ms (padrão)</option>
                 <option value="250">250 ms</option>
                 <option value="500">500 ms</option>
+                <option value="1000">1 segundo</option>
+                <option value="2000">2 segundos</option>
+                <option value="3000">3 segundos</option>
+                <option value="5000">5 segundos</option>
+                <option value="10000">10 segundos</option>
               </select>
             </label>
             <label class="field-label">Quadros por PDF (lote)
@@ -748,6 +755,7 @@ const ICONS = {
   share: SVG('<circle cx="6" cy="12" r="2.4"/><circle cx="17.5" cy="5.5" r="2.4"/><circle cx="17.5" cy="18.5" r="2.4"/><path d="m8.2 10.8 7.2-4.2M8.2 13.2l7.2 4.2"/>'),
   copy: SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>'),
   crop: SVG('<path d="M6.5 2.5v15h15M2.5 6.5h15v15"/>'),
+  whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="none"><path d="M20.52 3.48A11.8 11.8 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.6 5.96L0 24l6.3-1.65a11.86 11.86 0 0 0 5.76 1.47h.01c6.56 0 11.9-5.34 11.9-11.9 0-3.18-1.24-6.17-3.45-8.44zM12.07 21.8h-.01a9.86 9.86 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.64-.24-.38a9.86 9.86 0 0 1-1.52-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.12 1.03 6.98 2.9a9.82 9.82 0 0 1 2.9 6.99c0 5.45-4.44 9.89-9.88 9.89zm5.43-7.4c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.95 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.5h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.49 0 1.47 1.07 2.89 1.22 3.09.15.2 2.1 3.2 5.08 4.49.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>',
   zip: SVG('<path d="M5 3h14v18H5zM10 3v4M10 9v2M10 13v2M10 17v2"/>'),
   pdf: SVG('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9.5 14.5c1.6.4 4 .4 5.2 0M11 12v6"/>'),
   video: SVG('<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/>'),
@@ -1091,8 +1099,9 @@ function loadSettings() {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     if (typeof raw.label === 'string') s.label = raw.label.slice(0, 24);
     if (typeof raw.cameraId === 'string') s.cameraId = raw.cameraId;
-    if ([100, 150, 200, 250, 500].includes(Number(raw.intervalMs))) s.intervalMs = Number(raw.intervalMs);
-    else if (Number(raw.intervalMs) >= 50 && Number(raw.intervalMs) <= 2000) s.intervalMs = Math.round(Number(raw.intervalMs));
+    const allowedIntervals = [100,150,200,250,500,1000,2000,3000,5000,10000];
+    if (allowedIntervals.includes(Number(raw.intervalMs))) s.intervalMs = Number(raw.intervalMs);
+    else if (Number(raw.intervalMs) >= 50 && Number(raw.intervalMs) <= 60000) s.intervalMs = Math.round(Number(raw.intervalMs));
     if (Number(raw.batchSize) >= 1 && Number(raw.batchSize) <= 500) s.batchSize = Math.round(Number(raw.batchSize));
     ['showKm', 'showDate', 'showGps', 'showLabel', 'showKmFar', 'showOutsideInfo', 'showDirection', 'yellowOutline', 'pauseStationary'].forEach((k) => {
       if (typeof raw[k] === 'boolean') s[k] = raw[k];
@@ -1545,7 +1554,7 @@ function cacheDom() {
     'brightVal', 'btnBrightSystem', 'camFallback', 'fallbackTitle', 'fallbackText', 'btnRetryCamera', 'btnFallbackBack', 'camControls',
     'videoPill', 'reportCard', 'repLote', 'repCount', 'repBar', 'btnExtraPhoto', 'repState', 'repSaved', 'modeSeg', 'btnCamSettings',
     'shutterSlot', 'btnCamBack', 'finalOverlay', 'finalText', 'btnGalleryBack', 'galleryCount', 'btnGallerySelect', 'btnGalleryView', 'galleryContent',
-    'galleryToolbar', 'btnGalleryDelete', 'btnGalleryDownload', 'btnGalleryShare', 'btnGalleryCopy', 'btnGalleryCrop', 'btnGalleryPdf', 'btnGalleryZip',
+    'galleryToolbar', 'btnGalleryDelete', 'btnGalleryDownload', 'btnGalleryShare', 'btnGalleryWhatsApp', 'btnGalleryCopy', 'btnGalleryCrop', 'btnGalleryPdf', 'btnGalleryZip',
     'gallerySelInfo', 'btnGallerySelectAll', 'btnGallerySelectNone', 'btnGalleryCancelSel', 'sheetWrap', 'sheetScroll', 'btnCloseSheet', 'progChip', 'progStart',
     'progEnd', 'progStatus', 'btnArmProgram', 'btnCancelProgram', 'setLabel', 'setInterval', 'setBatch', 'csvBusy', 'csvBases', 'setCamera',
     'btnImportCsv', 'csvFileInput', 'btnImportSample', 'btnAskNotif', 'btnAskGeo', 'btnClearData', 'modalWrap', 'flash', 'saveFlash', 'cleanStatus', 'toastRoot',
@@ -1582,7 +1591,7 @@ function showSaveFlash(msg, ms) {
   dom.saveFlash.textContent = msg || 'Salvo';
   dom.saveFlash.classList.add('show');
   clearTimeout(saveFlashTimer);
-  saveFlashTimer = setTimeout(() => { try { dom.saveFlash.classList.remove('show'); } catch(_){} }, ms || 1400);
+  saveFlashTimer = setTimeout(() => { try { dom.saveFlash.classList.remove('show'); } catch(_){} }, ms || 1800);
 }
 
 function reportStatusText() {
@@ -2388,8 +2397,9 @@ async function takePhoto(extra) {
     const d = new Date();
     const name = (extra ? 'FOTO_EXTRA_KM_' : 'FOTO_KM_') + tag + '_' + stamp(d) + '.jpg';
     const day = dayFolder(d);
-    await savePhotoBlob(blob, name, { day, km: kmText });
-    showSaveFlash(extra ? 'Foto extra salva ✓' : 'Foto salva ✓', 1200);
+    const saved = await savePhotoBlob(blob, name, { day, km: kmText });
+    const where = saved && saved.savedTo === 'folder' ? ('Downloads/km/' + day) : 'Galeria do app';
+    showSaveFlash('✓ Salvo: ' + name + ' · ' + where, 2200);
   } catch (e) {
     console.warn('takePhoto', e);
     toast('Falha ao capturar foto', 'error', 2600);
@@ -3252,11 +3262,14 @@ function goHome() {
 /* ============================================================
    16. Brilho, tela limpa e sheet (básico)
    ============================================================ */
+function brightnessToDim(bright) { return clamp(60 - clamp(Number(bright) || 0, 0, 60), 0, 60); }
+function dimToBrightness(dim) { return clamp(60 - clamp(Number(dim) || 0, 0, 60), 0, 60); }
 function updateBrightnessUI() {
   if (!dom.brightSlider) return;
   const d = clamp(Number(state.settings.dim) || 0, 0, 60);
-  dom.brightSlider.value = String(Math.round(d / 5) * 5);
-  dom.brightVal.textContent = Math.round(d) + '%';
+  const bright = dimToBrightness(d); // 60 = mais brilho, 0 = mais escuro
+  dom.brightSlider.value = String(Math.round(bright / 5) * 5);
+  dom.brightVal.textContent = Math.round((bright/60)*100) + '%';
   dom.camDim.style.opacity = String(clamp(d / 100, 0, 0.65));
 }
 
@@ -3364,7 +3377,10 @@ function updateSettingsSheetUI(opts) {
     if (k in s) el.checked = !!s[k];
   });
   if (document.activeElement !== dom.setLabel) dom.setLabel.value = s.label || '';
-  if (dom.setInterval) dom.setInterval.value = String([100, 150, 200, 250, 500].includes(s.intervalMs) ? s.intervalMs : 200);
+  if (dom.setInterval) {
+    const allowedIntervals = [100,150,200,250,500,1000,2000,3000,5000,10000];
+    dom.setInterval.value = String(allowedIntervals.includes(Number(s.intervalMs)) ? s.intervalMs : 200);
+  }
   if (dom.setBatch) dom.setBatch.value = String([50, 100, 150, 300, 500].includes(s.batchSize) ? s.batchSize : 150);
   dom.sheetScroll.querySelectorAll('[data-thr]').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.thr) === s.stationaryThresholdKmh);
@@ -3444,7 +3460,25 @@ function bindSettingsEvents() {
     if (e.target.closest('#btnCancelProgram')) { await cancelProgram(); return; }
     if (e.target.closest('#btnImportCsv')) { dom.csvFileInput.click(); return; }
     if (e.target.closest('#btnAskNotif')) { await requestNotifPermission(); return; }
-    if (e.target.closest('#btnAskGeo')) { startGeoWatch(true); return; }
+    if (e.target.closest('#btnAskGeo')) { 
+      try {
+        if (!('geolocation' in navigator)) { toast('Geolocalização não suportada neste navegador', 'error', 2600); return; }
+        toast('Solicitando permissão de localização...', 'info', 1800);
+        navigator.geolocation.getCurrentPosition((p)=>{ onPosition(p); toast('Localização permitida ✓', 'ok', 1800); updateSettingsSheetUI(); startGeoWatch(true); }, (err)=>{ onGeoError(err); updateSettingsSheetUI(); }, { enableHighAccuracy:true, timeout:15000, maximumAge:0 });
+      } catch(_) { startGeoWatch(true); }
+      return; 
+    }
+    if (e.target.closest('#btnAskCamMic')) {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: true });
+        try { s.getTracks().forEach(t=>t.stop()); } catch(_) {}
+        toast('Permissões de câmera/microfone concedidas ✓', 'ok', 2200);
+      } catch(e) {
+        console.warn('cam/mic perm', e);
+        toast('Não foi possível liberar câmera/microfone. Verifique o cadeado do site.', 'error', 3200);
+      }
+      return;
+    }
     if (e.target.closest('#btnClearData')) { confirmClearData(); return; }
   });
 }
@@ -3611,6 +3645,7 @@ function updateGalleryToolbar() {
   dom.btnGalleryDelete.disabled = n === 0;
   dom.btnGalleryDownload.disabled = n === 0;
   dom.btnGalleryShare.disabled = n === 0;
+  if (dom.btnGalleryWhatsApp) dom.btnGalleryWhatsApp.disabled = n === 0;
   dom.btnGalleryCopy.disabled = !(n === 1 && items[0] && items[0].kind === 'photo');
   dom.btnGalleryCrop.disabled = !(n === 1 && items[0] && items[0].kind === 'photo');
   dom.btnGalleryZip.disabled = state.galleryItems.length === 0;
@@ -3663,6 +3698,35 @@ async function shareFiles(items) {
   toast('Compartilhamento direto indisponível — arquivo(s) baixado(s); anexe no app desejado', 'info', 3800);
 }
 
+async function shareToWhatsApp(items) {
+  if (!items.length) return;
+  // Best path on mobile: Web Share with files lets user pick WhatsApp contact/app directly.
+  try {
+    if (navigator.share && navigator.canShare) {
+      const files = [];
+      for (const it of items) {
+        try { files.push(new File([it.blob], it.name, { type: it.mime || it.blob.type || 'application/octet-stream' })); } catch(_) {}
+      }
+      if (files.length === items.length && navigator.canShare({ files })) {
+        await navigator.share({ files, title: 'KmReport', text: 'KmReport' });
+        return;
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    console.warn('share whatsapp', e);
+  }
+  // Fallback: no file-share support (desktop/unsupported). Open WhatsApp with text and download files for manual attach.
+  for (let i = 0; i < items.length; i++) {
+    downloadBlob(items[i].blob, items[i].name);
+    if (i + 1 < items.length) await sleep(240);
+  }
+  const text = encodeURIComponent('KmReport: ' + items.length + ' arquivo(s). Anexe os arquivos baixados.');
+  const url = 'https://wa.me/?text=' + text;
+  try { window.open(url, '_blank', 'noopener'); } catch(_) { location.href = url; }
+  toast('WhatsApp aberto. Como este navegador não compartilha arquivos direto, os arquivos foram baixados para anexar.', 'info', 4200);
+}
+
 async function copyImage(item) {
   try {
     if (!navigator.clipboard || !window.ClipboardItem) throw new Error('clipboard indisponível');
@@ -3704,13 +3768,15 @@ function openViewer(id) {
   else if (item.kind === 'pdf') body = '<div style="display:flex;flex-direction:column;gap:10px"><iframe src="' + url + '" title="' + esc(item.name) + '" style="width:100%;height:72vh;border:0;background:#fff;border-radius:14px"></iframe><div class="muted small">Se o PDF não aparecer aqui, use “Abrir no navegador”.</div></div>';
   else body = '<div class="modal-text">' + esc(item.name) + '</div>';
   const meta = (KIND_LABEL[item.kind]||'ARQUIVO') + ' · KM ' + (item.km||'---') + ' · ' + (item.day||'') + ' ' + (timeShort(item.created)||'') + ' · ' + fmtBytes(item.size||0);
-  showModal('<div class="modal-card" style="max-width:min(1100px,96vw)"><div class="modal-head"><b style="font-size:14px;line-height:1.3">' + esc(item.name) + '</b><button class="icon-btn" data-modal-close data-icon="close" style="width:36px;height:36px" aria-label="Fechar"></button></div>' +
+  showModal('<div class="modal-card" style="max-width:min(1100px,96vw)"><div class="modal-head"><button class="primary-btn sm" data-modal-close id="viewerBack" style="width:auto;padding:10px 14px">← Voltar</button><b style="font-size:14px;line-height:1.3;flex:1;margin:0 10px">' + esc(item.name) + '</b><button class="icon-btn" data-modal-close data-icon="close" style="width:36px;height:36px" aria-label="Fechar"></button></div>' +
     '<div class="muted small" style="padding:0 18px 8px">' + esc(meta) + '</div>' +
-    '<div class="modal-body" style="padding-top:0">' + body + '</div><div class="modal-actions">' +
+    '<div class="modal-body" style="padding-top:0">' + body + '</div><div class="modal-actions" style="justify-content:space-between;align-items:center">' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
     (item.kind === 'pdf' ? '<button class="secondary-btn" id="viewerOpenBrowser" data-icon="pdf"><span>Abrir no navegador</span></button>' : '') +
     '<button class="secondary-btn" id="viewerDownload" data-icon="download"><span>Baixar</span></button>' +
     '<button class="secondary-btn" id="viewerShare" data-icon="share"><span>Compartilhar</span></button>' +
-    '<button class="secondary-btn" id="viewerDelete" data-icon="trash" style="color:var(--danger)"><span>Excluir</span></button></div></div>');
+    '</div>' +
+    '<button class="secondary-btn" id="viewerDelete" data-icon="trash" style="color:var(--danger);padding:8px 10px;font-size:12px;opacity:.9"><span>Excluir</span></button></div></div>');
   dom.modalWrap._cleanup = () => { try { URL.revokeObjectURL(url); } catch (_) {} };
   const openInBrowser = () => {
     try {
@@ -3902,6 +3968,11 @@ function bindGalleryEvents() {
     toast('Download iniciado · ' + items.length + ' arquivo(s)', 'ok', 2400);
   });
   dom.btnGalleryShare.addEventListener('click', () => shareFiles(selectedGalleryItems()));
+  if (dom.btnGalleryWhatsApp) dom.btnGalleryWhatsApp.addEventListener('click', async () => {
+    const items = selectedGalleryItems();
+    if (!items.length) return;
+    await shareToWhatsApp(items);
+  });
   dom.btnGalleryCopy.addEventListener('click', () => {
     const items = selectedGalleryItems();
     if (items.length === 1 && items[0].kind === 'photo') copyImage(items[0]);
@@ -4190,8 +4261,8 @@ function bindEvents() {
   });
   dom.btnBrightness.addEventListener('click', () => { toggleBrightPanel(); resetCleanTimer(); });
   dom.brightSlider.addEventListener('input', () => {
-    const v = Number(dom.brightSlider.value) || 0;
-    state.settings.dim = v;
+    const bright = clamp(Number(dom.brightSlider.value) || 0, 0, 60); // cima = mais brilho
+    state.settings.dim = brightnessToDim(bright);
     saveSettings();
     updateBrightnessUI();
     clearTimeout(brightnessCloseTimer);
@@ -4199,7 +4270,7 @@ function bindEvents() {
     resetCleanTimer();
   });
   dom.btnBrightSystem.addEventListener('click', () => {
-    state.settings.dim = 0;
+    state.settings.dim = 60; // brilho máximo (overlay mínimo)
     saveSettings();
     updateBrightnessUI();
     closeBrightPanel();
