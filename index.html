@@ -1566,6 +1566,12 @@ async function fsDbSet(key,val){
 async function getSavedDirHandle(){
   try { return await fsDbGet('dir'); } catch(_) { return null; }
 }
+async function loadSavedDirHandle(){
+  try {
+    const h = await getSavedDirHandle();
+    if (h) state.saveDirHandle = h;
+  } catch(_) {}
+}
 async function pickSaveFolder(){
   if (!window.showDirectoryPicker) {
     toast('Seu navegador não permite escolher pasta. Os arquivos serão baixados em Downloads.', 'info', 3200);
@@ -3891,7 +3897,9 @@ async function boot() {
   if (state.program.armed) startGeoWatch();
   const pBases = loadBases();
   const pRecover = recoverPreviousSession();
-  await Promise.allSettled([pBases, pRecover]);
+  const pDir = loadSavedDirHandle();
+  await Promise.allSettled([pBases, pRecover, pDir]);
+  updateFolderStatus();
   if (state.program.armed) evaluateProgram();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
