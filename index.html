@@ -1989,7 +1989,9 @@ function onPosition(pos) {
     };
     if (state.program.armed) state.program.speedKmh = lastSpeedKmh;
     // geocodificação reversa (opcional) quando fora da rodovia
-    maybeReverseGeocode(lat, lon, hit ? hit.dist > OUTSIDE_LIMIT_M : false);
+    const isOutside = hit ? hit.dist > OUTSIDE_LIMIT_M : false;
+    if (!isOutside) state.loc.address = '';
+    maybeReverseGeocode(lat, lon, isOutside);
     updateStationaryPause();
     updateHud();
     evaluateProgram();
@@ -3994,9 +3996,9 @@ async function boot() {
       const ensureFolderAuto = async ()=>{
         if (!hasFS) return true;
         let root = state.saveDirHandle || await getSavedDirHandle();
-        if (root && await ensureDirPermission(root, true)) { state.saveDirHandle = root; return true; }
-        // Pede pasta Downloads uma única vez (gesto do usuário) e cria km/
-        setStatus('Selecione a pasta Downloads para salvar automaticamente em Downloads/km/DD-MM-AAAA.');
+        if (root && await ensureDirPermission(root, true)) { state.saveDirHandle = root; try{ await root.getDirectoryHandle('km',{create:true}); }catch(_){} return true; }
+        // Uma única permissão (gesto do usuário) para salvar automaticamente em Downloads/km/DD-MM-AAAA
+        setStatus('Confirme o acesso à pasta Downloads para o sistema salvar automaticamente em Downloads/km/...');
         const picked = await pickSaveFolder();
         if (picked) { await ensureDirPermission(picked, true); try{ await picked.getDirectoryHandle('km',{create:true}); }catch(_){} state.saveDirHandle=picked; updateFolderStatus(); return true; }
         return false;
@@ -4007,10 +4009,17 @@ async function boot() {
         try{ setStatus('Solicitando permissões...'); }catch(_){}
         try{ startGeoWatch(true); }catch(_){}
         try{ if ('Notification' in window && Notification.permission==='default') await Notification.requestPermission(); }catch(_){}
+        // Pré-autoriza câmera/microfone para evitar interrupções depois (para e libera imediatamente)
+        try {
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            const tmp = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: true });
+            try { tmp.getTracks().forEach(t=>t.stop()); } catch(_) {}
+          }
+        } catch(_) {}
         const okFolder = await ensureFolderAuto();
         updateSettingsSheetUI(); updateFolderStatus();
-        if (okFolder) { try{ localStorage.setItem(setupKey,'1'); }catch(_){} closeModal(); }
-        else { setStatus('Pasta não configurada. Toque em Permitir e selecione Downloads.'); }
+        if (okFolder || !hasFS) { try{ localStorage.setItem(setupKey,'1'); }catch(_){} closeModal(); }
+        else { setStatus('Acesso à pasta não confirmado. Toque em Permitir para salvar automaticamente em Downloads/km.'); }
       });
     }
   } catch(_) {}
