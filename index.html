@@ -1958,9 +1958,10 @@ async function savePhotoBlob(blob, name, extra) {
   const d = new Date();
   const day = (extra && extra.day) || dayFolder(d);
   const item = Object.assign({ name, day, kind: 'photo', mime: 'image/jpeg', blob, created: d.getTime() }, extra || {});
-  try { await saveFileToDevice(blob, name, day, { autoDownload: true }); item.savedTo = 'device'; } catch(_) {}
+  let saveRes = null;
+  try { saveRes = await saveFileToDevice(blob, name, day, { autoDownload: true }); item.savedTo = (saveRes && saveRes.where) || 'device'; } catch(_) {}
   let saved=item;
-  try { saved = await FilesRepo.add(item); } catch(_) {}
+  try { saved = await FilesRepo.add(Object.assign({}, item, { savedTo: item.savedTo })); } catch(_) { saved = Object.assign({}, item); }
   try { await refreshGallery(); } catch(_) {}
   return saved;
 }
@@ -2398,8 +2399,8 @@ async function takePhoto(extra) {
     const name = (extra ? 'FOTO_EXTRA_KM_' : 'FOTO_KM_') + tag + '_' + stamp(d) + '.jpg';
     const day = dayFolder(d);
     const saved = await savePhotoBlob(blob, name, { day, km: kmText });
-    const where = saved && saved.savedTo === 'folder' ? ('Downloads/km/' + day) : 'Galeria do app';
-    showSaveFlash('✓ Salvo: ' + name + ' · ' + where, 2200);
+    const where = (saved && saved.savedTo === 'folder') ? ('Downloads/km/' + day) : ((saved && saved.savedTo === 'download') ? 'Downloads (navegador)' : 'Galeria do app');
+    showSaveFlash('✓ Salvo: ' + name + ' • ' + where, 2600);
   } catch (e) {
     console.warn('takePhoto', e);
     toast('Falha ao capturar foto', 'error', 2600);
