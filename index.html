@@ -4271,7 +4271,7 @@ function bindEvents() {
     resetCleanTimer();
   });
   dom.btnBrightSystem.addEventListener('click', () => {
-    state.settings.dim = 60; // brilho máximo (overlay mínimo)
+    state.settings.dim = 0; // brilho máximo (sem escurecer overlay)
     saveSettings();
     updateBrightnessUI();
     closeBrightPanel();
