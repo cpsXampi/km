@@ -547,6 +547,10 @@ button{cursor:pointer}
               <input id="setBatch" class="field-input" type="number" min="1" max="500" step="1" value="150" inputmode="numeric">
             </label>
           </div>
+          <div class="set-row" style="margin-top:10px">
+            <div><b>Pausar relatório quando parado (opcional)</b><span>Padrão desligado. Pausa abaixo de 4 km/h e retoma acima de 4 km/h.</span></div>
+            <label class="switch"><input type="checkbox" data-toggle="pauseStationary"><i></i></label>
+          </div>
           <p class="muted tiny" style="margin:9px 0 0">Tudo editável. Ex.: 0,2s = rápido; 2s = mais leve. Cada lote fecha e salva em PDF automaticamente.</p>
         </div>
 
@@ -563,11 +567,6 @@ button{cursor:pointer}
           <div id="progStatus" class="prog-status hidden"></div>
           <button class="primary-btn sm" id="btnArmProgram"><span>Ativar captura programada</span></button>
           <button class="link-danger hidden" id="btnCancelProgram">Cancelar programação</button>
-          <div class="hr"></div>
-          <div class="set-row">
-            <div><b>Pausar quando parado (opcional)</b><span>Padrão desligado. Pausa abaixo de 4 km/h e retoma acima de 4 km/h.</span></div>
-            <label class="switch"><input type="checkbox" data-toggle="pauseStationary"><i></i></label>
-          </div>
         </div>
 
         <div class="glass-card">
@@ -616,7 +615,7 @@ button{cursor:pointer}
 
         <div class="glass-card">
           <div class="sec-label">Sobre</div>
-          <p class="muted small" style="margin:0">KmReport web: registro de fotos/vídeos com KM, GPS, data/hora e relatório em PDF. No navegador, a captura programada funciona com a página aberta.</p>
+          <p class="muted small" style="margin:0">KmReport: registro com KM, GPS, data/hora e relatório em PDF. (Mais informações em breve.)</p>
         </div>
 
       </div>
@@ -1719,7 +1718,7 @@ async function saveFileToDevice(blob, name, day, opts){
       let root = state.saveDirHandle || await getSavedDirHandle();
       if (root && !(await ensureDirPermission(root, true))) root = null;
       if (!root) {
-        // sem pasta configurada: não dispara download automático para não poluir; mantém silencioso
+        // sem pasta configurada
         return { ok:false, where:'needs-folder' };
       }
       const ok2 = await saveBlobToKmFolder(blob, day, name);
@@ -2184,8 +2183,8 @@ function hideFallback() {
 function updateFolderStatus(){
   const el = document.getElementById('folderStatus');
   if (!el) return;
-  if (state.saveDirHandle) el.textContent = 'Pasta: configurada (arquivos serão salvos em km/DD-MM-AAAA)';
-  else el.textContent = 'Pasta: padrão do navegador (Downloads). Toque em "Escolher pasta Downloads" para criar km/DD-MM-AAAA.';
+  if (state.saveDirHandle) el.textContent = 'Pasta padrão configurada: Downloads/km/DD-MM-AAAA (salvamento automático quando autorizado).';
+  else el.textContent = 'Pasta padrão: Downloads do navegador. Toque em "Escolher pasta Downloads" para salvar automaticamente em km/DD-MM-AAAA.';
 }
 async function refreshCameraDevices() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
