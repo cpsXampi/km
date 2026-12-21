@@ -2422,14 +2422,14 @@ async function flushBatch(force) {
         saveRes = await saveFileToDevice(blob, fname, day, { autoDownload: true });
       } catch (e) {
         console.warn('salvar PDF falhou', e);
-        r.items = chunk.concat(r.items);
-        toast('Falha ao salvar PDF do lote ' + batchNo, 'error', 3200);
-        break;
+        saveRes = { ok:false, where:'failed' };
       }
+      // Sempre guarda na galeria web para não "sumir" o PDF gerado
+      try { await FilesRepo.add({ name: fname, day, kind: 'pdf', mime: 'application/pdf', blob, km: firstKm + ' a ' + lastKm, created: Date.now(), savedTo: saveRes && saveRes.where }); } catch(_) {}
       if (!saveRes || !saveRes.ok) {
-        r.items = chunk.concat(r.items);
-        toast('Não foi possível salvar o PDF do lote ' + batchNo + '. Verifique a pasta/permissão.', 'error', 3600);
-        break;
+        toast('PDF gerado (lote ' + batchNo + ') salvo na Galeria do app, mas não foi possível salvar no dispositivo. Configure a pasta em Ajustes.', 'error', 4200);
+      } else {
+        showSaveFlash('✓ PDF salvo: ' + fname, 1800);
       }
       await recoveryChain;
       for (const it of chunk) {
@@ -2439,7 +2439,7 @@ async function flushBatch(force) {
       r.saved += 1;
       r.total += chunk.length;
       r.count = r.items.length;
-      /* lote salvo sem toast para não poluir no celular */
+      try { await refreshGallery(); } catch(_) {}
       updateCameraUI();
     }
   } finally {
