@@ -1709,8 +1709,8 @@ async function saveFileToDevice(blob, name, day, opts){
   const savedToFolder = await saveBlobToKmFolder(blob, day, name);
   if (savedToFolder) return { ok:true, where:'folder' };
 
-  // Preferir pasta configurada quando suportada; se não houver/permissão falhar, fazer fallback para download
-  // (senão o PDF é gerado mas não chega no usuário).
+  // Preferir pasta configurada quando suportada; se não houver/permissão falhar,
+  // NÃO baixar automaticamente (evita barra "fazendo download"). Fica na galeria do app.
   const fsSupported = !!window.showDirectoryPicker;
   if (fsSupported) {
     try {
@@ -1721,14 +1721,20 @@ async function saveFileToDevice(blob, name, day, opts){
         if (ok2) return { ok:true, where:'folder' };
       }
     } catch(_) {}
-    // fallback abaixo
+    // sem pasta autorizada: sem download automático
+    if (opts.allowDownloadFallback) {
+      const ok = downloadBlob(blob, name);
+      return { ok: !!ok, where: ok ? 'download' : 'failed' };
+    }
+    return { ok:false, where:'needs-folder' };
   }
 
-  if (opts.autoDownload !== false) {
+  // Navegadores sem FS Access: só baixa se explicitamente permitido.
+  if (opts.allowDownloadFallback) {
     const ok = downloadBlob(blob, name);
     return { ok: !!ok, where: ok ? 'download' : 'failed' };
   }
-  return { ok:false, where:'none' };
+  return { ok:false, where:'gallery-only' };
 }
 
 function uuid() {
@@ -2426,10 +2432,10 @@ async function flushBatch(force) {
       }
       // Sempre guarda na galeria web para não "sumir" o PDF gerado
       try { await FilesRepo.add({ name: fname, day, kind: 'pdf', mime: 'application/pdf', blob, km: firstKm + ' a ' + lastKm, created: Date.now(), savedTo: saveRes && saveRes.where }); } catch(_) {}
-      if (!saveRes || !saveRes.ok) {
-        toast('PDF gerado (lote ' + batchNo + ') salvo na Galeria do app, mas não foi possível salvar no dispositivo. Configure a pasta em Ajustes.', 'error', 4200);
-      } else {
+      if (saveRes && saveRes.ok) {
         showSaveFlash('✓ PDF salvo: ' + fname, 1800);
+      } else {
+        showSaveFlash('✓ PDF na Galeria: ' + fname, 1800);
       }
       await recoveryChain;
       for (const it of chunk) {
