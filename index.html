@@ -2211,7 +2211,7 @@ async function refreshCameraDevices() {
 async function startCamera(opts) {
   opts = opts || {};
   if (state.recovering) { toast('Recuperando sessão anterior…', 'info', 2200); return false; }
-  if (cam.ready) { showScreen('camera'); resetCleanTimer(); return true; }
+  if (cam.ready && !opts.forceRestart) { showScreen('camera'); resetCleanTimer(); return true; }
   if (cam.starting) return false;
   cam.starting = true;
   showScreen('camera');
@@ -2230,20 +2230,19 @@ async function startCamera(opts) {
     const base = {
       width: { ideal: 3840, min: 1280 },
       height: { ideal: 2160, min: 720 },
-      frameRate: { ideal: 30, max: 60 },
-      facingMode: { ideal: 'environment' }
+      frameRate: { ideal: 30, max: 60 }
     };
-    const buildConstraints = (id) => id
-      ? Object.assign({}, base, { deviceId: { exact: id } })
-      : base;
-    const attempts = [
-      { video: buildConstraints(wanted), audio: false },
-      { video: Object.assign({}, base, wanted ? { deviceId: { ideal: wanted } } : {}), audio: false },
-      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false },
+    const attempts = [];
+    if (wanted) {
+      attempts.push({ video: Object.assign({}, base, { deviceId: { exact: wanted } }), audio: false });
+      attempts.push({ video: { deviceId: { exact: wanted } }, audio: false });
+      attempts.push({ video: { deviceId: { ideal: wanted } }, audio: false });
+    }
+    attempts.push(
+      { video: Object.assign({}, base, { facingMode: { ideal: 'environment' } }), audio: false },
       { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
-      { video: wanted ? { deviceId: { ideal: wanted } } : true, audio: false },
       { video: true, audio: false }
-    ];
+    );
     let lastErr = null;
     for (const c of attempts) {
       try { stream = await navigator.mediaDevices.getUserMedia(c); if (stream) break; }
@@ -2257,6 +2256,10 @@ async function startCamera(opts) {
     cam.ready = true;
     try {
       const track = stream.getVideoTracks && stream.getVideoTracks()[0];
+      if (track && track.getSettings) {
+        const st = track.getSettings() || {};
+        if (st.deviceId) { cam.deviceId = st.deviceId; if (!state.settings.cameraId) { /* keep auto */ } }
+      }
       if (track && track.applyConstraints) {
         const caps = track.getCapabilities ? track.getCapabilities() : {};
         const adv = [];
@@ -3290,6 +3293,7 @@ function openSheet() {
   dom.sheetWrap.setAttribute('aria-hidden', 'false');
   requestAnimationFrame(() => dom.sheetWrap.classList.add('open'));
   resetCleanTimer();
+  try { refreshCameraDevices().then(()=>updateSettingsSheetUI()).catch(()=>{}); } catch(_) {}
 }
 
 function closeSheet(instant) {
@@ -4307,9 +4311,13 @@ function bindEvents() {
       state.settings.cameraId = id;
       cam.deviceId = id;
       saveSettings();
-      try { if (cam.stream) cam.stream.getTracks().forEach((t)=>t.stop()); } catch(_) {}
-      cam.stream = null; cam.ready = false;
-      if (state.screen === 'camera') { await startCamera({ forced: true }); }
+      if (state.screen === 'camera') {
+        await startCamera({ forceRestart: true });
+      } else {
+        // pré-configurado; aplica na próxima abertura
+        try { if (cam.stream) cam.stream.getTracks().forEach((t)=>t.stop()); } catch(_) {}
+        cam.stream = null; cam.ready = false;
+      }
       await refreshCameraDevices();
     });
   }
@@ -4333,7 +4341,11 @@ function bindEvents() {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.screen === 'camera' && cam.ready) requestWakeLock();
+    if (document.visibilityState === 'visible') { try { refreshCameraDevices(); } catch(_){} }
   });
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', () => { try { refreshCameraDevices(); } catch(_){} });
+  }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (modalWrapOpen()) closeModal();
