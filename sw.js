@@ -1,7 +1,7 @@
 /* KmReport web — service worker (offline app shell + base CSV) */
 'use strict';
 
-const VERSION = 'kmreport-web-final-v10';
+const VERSION = 'kmreport-web-final-v11';
 const SHELL = [
   './',
   './index.html',
