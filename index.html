@@ -1709,27 +1709,24 @@ async function saveFileToDevice(blob, name, day, opts){
   const savedToFolder = await saveBlobToKmFolder(blob, day, name);
   if (savedToFolder) return { ok:true, where:'folder' };
 
-  // Se o navegador suporta pasta (FS Access), não baixar automaticamente (evita barra "baixando" no celular).
-  // O usuário deve escolher a pasta no início.
+  // Preferir pasta configurada quando suportada; se não houver/permissão falhar, fazer fallback para download
+  // (senão o PDF é gerado mas não chega no usuário).
   const fsSupported = !!window.showDirectoryPicker;
-  if (fsSupported && opts.autoDownload !== false) {
-    // tenta pedir permissão/pasta apenas se faltar e houve gesto? aqui pode falhar silenciosamente
+  if (fsSupported) {
     try {
       let root = state.saveDirHandle || await getSavedDirHandle();
       if (root && !(await ensureDirPermission(root, true))) root = null;
-      if (!root) {
-        // sem pasta configurada
-        return { ok:false, where:'needs-folder' };
+      if (root) {
+        const ok2 = await saveBlobToKmFolder(blob, day, name);
+        if (ok2) return { ok:true, where:'folder' };
       }
-      const ok2 = await saveBlobToKmFolder(blob, day, name);
-      if (ok2) return { ok:true, where:'folder' };
     } catch(_) {}
-    return { ok:false, where:'needs-folder' };
+    // fallback abaixo
   }
 
   if (opts.autoDownload !== false) {
     const ok = downloadBlob(blob, name);
-    return { ok, where:'download' };
+    return { ok: !!ok, where: ok ? 'download' : 'failed' };
   }
   return { ok:false, where:'none' };
 }
@@ -2420,12 +2417,18 @@ async function flushBatch(force) {
         toast('Falha ao gerar PDF do lote ' + batchNo, 'error', 3200);
         break;
       }
+      let saveRes = null;
       try {
-        await saveFileToDevice(blob, fname, day, { autoDownload: true });
+        saveRes = await saveFileToDevice(blob, fname, day, { autoDownload: true });
       } catch (e) {
         console.warn('salvar PDF falhou', e);
         r.items = chunk.concat(r.items);
         toast('Falha ao salvar PDF do lote ' + batchNo, 'error', 3200);
+        break;
+      }
+      if (!saveRes || !saveRes.ok) {
+        r.items = chunk.concat(r.items);
+        toast('Não foi possível salvar o PDF do lote ' + batchNo + '. Verifique a pasta/permissão.', 'error', 3600);
         break;
       }
       await recoveryChain;
@@ -3986,9 +3989,11 @@ function bindGalleryEvents() {
       const pdf = await buildPdf(blobs);
       const name = sanitizeName(title).replace(/\.pdf$/i,'') + '_' + stamp(new Date()) + '.pdf';
       const dayP = dayFolder(new Date());
-      await saveFileToDevice(pdf, name, dayP, { autoDownload: true });
+      const saveRes = await saveFileToDevice(pdf, name, dayP, { autoDownload: true });
+      if (!saveRes || !saveRes.ok) throw new Error('save failed');
       try { await FilesRepo.add({ name, day: dayP, kind: 'pdf', mime: 'application/pdf', blob: pdf, km: '', created: Date.now() }); await refreshGallery(); } catch(_){}
-      toast('✓ PDF personalizado salvo em Downloads/km/' + dayP, 'ok', 2800);
+      const where = saveRes.where === 'folder' ? ('Downloads/km/' + dayP) : 'Downloads (navegador)';
+      toast('✓ PDF salvo: ' + name + ' • ' + where, 3200);
       state.selectionMode = false; state.gallerySelection.clear();
       await refreshGallery();
     } catch (e) { console.warn(e); toast('Falha ao gerar PDF personalizado', 'error', 3000); }
