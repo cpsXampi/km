@@ -1904,7 +1904,10 @@ async function savePhotoBlob(blob, name, extra) {
   const day = (extra && extra.day) || dayFolder(d);
   const item = Object.assign({ name, day, kind: 'photo', mime: 'image/jpeg', blob, created: d.getTime() }, extra || {});
   try { await saveFileToDevice(blob, name, day, { autoDownload: true }); item.savedTo = 'device'; } catch(_) {}
-  try { return await FilesRepo.add(item); } catch(_) { return item; }
+  let saved=item;
+  try { saved = await FilesRepo.add(item); } catch(_) {}
+  try { await refreshGallery(); } catch(_) {}
+  return saved;
 }
 
 /* ============================================================
@@ -2470,7 +2473,7 @@ async function recoverPreviousSession() {
             const blob = await buildPdf(valid.map((x) => x.blob));
             const dayR = dayFolder(new Date(first.ts || Date.now()));
             await saveFileToDevice(blob, fname, dayR, { autoDownload: true });
-            try { await FilesRepo.add({ name: fname, day: dayR, kind: 'pdf', mime: 'application/pdf', blob, km: first.kmText + ' a ' + last.kmText }); } catch(_){}
+            try { await FilesRepo.add({ name: fname, day: dayR, kind: 'pdf', mime: 'application/pdf', blob, km: first.kmText + ' a ' + last.kmText }); await refreshGallery(); } catch(_){}
             recovered++;
           } catch (e) { console.warn('recuperar lote falhou', e); }
         }
@@ -2573,7 +2576,7 @@ async function startVideo() {
         const stopD = new Date();
         const dayV = dayFolder(stopD);
         await saveFileToDevice(blob, vv.name, dayV, { autoDownload: true });
-        try { await FilesRepo.add({ name: vv.name, day: dayV, kind: 'video', mime: blob.type || vv.mime, blob, km: vv.kmText, created: stopD.getTime() }); } catch(_){}
+        try { await FilesRepo.add({ name: vv.name, day: dayV, kind: 'video', mime: blob.type || vv.mime, blob, km: vv.kmText, created: stopD.getTime() }); await refreshGallery(); } catch(_){}
         /* vídeo salvo sem toast para não poluir no celular */
       } catch (e) { console.warn('salvar vídeo', e); toast('Falha ao salvar vídeo', 'error', 3000); }
     }
@@ -3396,6 +3399,20 @@ function confirmModal(title, text, okLabel, danger, onOk) {
 /* ============================================================
    19. Galeria
    ============================================================ */
+
+function groupBy(arr, fn){
+  const out = [];
+  const map = new Map();
+  for (const it of arr){
+    const k = fn(it);
+    if (!map.has(k)) { map.set(k, []); out.push([k, map.get(k)]); }
+    map.get(k).push(it);
+  }
+  return out;
+}
+function timeShort(ts){
+  try { const d=new Date(ts||Date.now()); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); } catch(_) { return ''; }
+}
 const KIND_LABEL = { photo: 'Foto', video: 'Vídeo', pdf: 'PDF' };
 let galleryPressTimer = null, gallerySuppressClick = false;
 
@@ -3738,7 +3755,7 @@ function bindGalleryEvents() {
       const name = sanitizeName(title).replace(/\.pdf$/i,'') + '_' + stamp(new Date()) + '.pdf';
       const dayP = dayFolder(new Date());
       await saveFileToDevice(pdf, name, dayP, { autoDownload: true });
-      try { await FilesRepo.add({ name, day: dayP, kind: 'pdf', mime: 'application/pdf', blob: pdf, km: '', created: Date.now() }); } catch(_){}
+      try { await FilesRepo.add({ name, day: dayP, kind: 'pdf', mime: 'application/pdf', blob: pdf, km: '', created: Date.now() }); await refreshGallery(); } catch(_){}
       toast('✓ PDF personalizado salvo em Downloads/km/' + dayP, 'ok', 2800);
       state.selectionMode = false; state.gallerySelection.clear();
       await refreshGallery();
@@ -3974,6 +3991,7 @@ async function boot() {
   const pDir = loadSavedDirHandle();
   await Promise.allSettled([pBases, pRecover, pDir]);
   updateFolderStatus();
+  await refreshGallery();
   // Solicitar permissões/pasta no início (gesto do usuário)
   try {
     const setupKey = 'kmreport_web_setup_done_v2';
