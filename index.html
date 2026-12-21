@@ -3998,7 +3998,7 @@ async function boot() {
         let root = state.saveDirHandle || await getSavedDirHandle();
         if (root && await ensureDirPermission(root, true)) { state.saveDirHandle = root; try{ await root.getDirectoryHandle('km',{create:true}); }catch(_){} return true; }
         // Uma única permissão (gesto do usuário) para salvar automaticamente em Downloads/km/DD-MM-AAAA
-        setStatus('Confirme o acesso à pasta Downloads para o sistema salvar automaticamente em Downloads/km/...');
+        setStatus('Confirme o acesso à pasta Downloads para salvar automaticamente em Downloads/km/...');
         const picked = await pickSaveFolder();
         if (picked) { await ensureDirPermission(picked, true); try{ await picked.getDirectoryHandle('km',{create:true}); }catch(_){} state.saveDirHandle=picked; updateFolderStatus(); return true; }
         return false;
@@ -4006,6 +4006,9 @@ async function boot() {
 
       const allow = dom.modalWrap.querySelector('#btnAllowSetup');
       if (allow) allow.addEventListener('click', async ()=>{
+        try{ setStatus('Configurando salvamento...'); }catch(_){}
+        // Primeiro o acesso à pasta (gesto direto) para evitar bloqueio do navegador
+        const okFolder = await ensureFolderAuto();
         try{ setStatus('Solicitando permissões...'); }catch(_){}
         try{ startGeoWatch(true); }catch(_){}
         try{ if ('Notification' in window && Notification.permission==='default') await Notification.requestPermission(); }catch(_){}
@@ -4016,7 +4019,6 @@ async function boot() {
             try { tmp.getTracks().forEach(t=>t.stop()); } catch(_) {}
           }
         } catch(_) {}
-        const okFolder = await ensureFolderAuto();
         updateSettingsSheetUI(); updateFolderStatus();
         if (okFolder || !hasFS) { try{ localStorage.setItem(setupKey,'1'); }catch(_){} closeModal(); }
         else { setStatus('Acesso à pasta não confirmado. Toque em Permitir para salvar automaticamente em Downloads/km.'); }
