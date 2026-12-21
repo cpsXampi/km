@@ -331,6 +331,13 @@ button{cursor:pointer}
 .toast.error{border-color:rgba(255,90,110,.6);color:#ffe4e8}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:90;transition:opacity .25s}
 #flash.on{opacity:.88;transition:opacity .04s}
+
+.save-flash{position:absolute;left:50%;top:calc(env(safe-area-inset-top, 0px) + 64px);transform:translateX(-50%) translateY(-6px);background:rgba(7,13,28,.72);border:1px solid rgba(52,211,153,.35);color:#DFFFEF;padding:8px 14px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.2px;opacity:0;pointer-events:none;transition:opacity .18s, transform .18s;z-index:35;backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.save-flash.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.clean-status{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom, 0px) + 18px);transform:translateX(-50%);background:rgba(7,13,28,.58);border:1px solid rgba(34,211,238,.28);color:#EAF2FF;padding:8px 14px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.2px;z-index:36;backdrop-filter:blur(6px);max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none;pointer-events:none}
+.clean-status.show{display:block}
+#screen-camera.clean .clean-status.show{display:block}
 </style>
 </head>
 <body>
@@ -473,6 +480,7 @@ button{cursor:pointer}
         <span id="finalText">Salvando lotes em PDF…</span>
       </div>
     </div>
+    <div id="cleanStatus" class="clean-status" aria-live="polite"></div>
   </section>
 
   <!-- ================= GALLERY ================= -->
@@ -498,7 +506,11 @@ button{cursor:pointer}
       </div>
       <div class="gal-selrow">
         <span id="gallerySelInfo">0 selecionados</span>
-        <div><button id="btnGallerySelectAll">Selecionar tudo</button><button id="btnGalleryCancelSel">Cancelar</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="btnGallerySelectAll">Selecionar tudo</button>
+          <button id="btnGallerySelectNone">Selecionar nenhum</button>
+          <button id="btnGalleryCancelSel">Cancelar</button>
+        </div>
       </div>
     </div>
   </section>
@@ -623,6 +635,7 @@ button{cursor:pointer}
   <!-- ================= MODAL ================= -->
   <div id="modalWrap" class="modal-wrap hidden"></div>
   <div id="flash"></div>
+  <div id="saveFlash" class="save-flash" aria-live="polite">Salvo</div>
   <div id="toastRoot" class="toast-root"></div>
 </div>
 <script>
@@ -1247,29 +1260,29 @@ function drawOverlay(ctx, w, h, info) {
   const outsideInfo = loc.outside && s.showOutsideInfo && kmOk;
   if (s.showKm && kmOk) {
     if (!loc.outside) {
-      lines.push({ text: 'KM ' + fmtKm(loc.km), frac: 0.24, bold: true, alpha: 1.0 });
+      lines.push({ text: 'KM ' + fmtKm(loc.km), frac: 0.255, bold: true, alpha: 1.0 });
     } else if (s.showKmFar || outsideInfo) {
-      lines.push({ text: 'KM ref. ' + fmtKm(loc.km), frac: 0.15, bold: true, alpha: 0.94 });
+      lines.push({ text: 'KM ref. ' + fmtKm(loc.km), frac: 0.165, bold: true, alpha: 0.96 });
     }
   }
-  if (s.showDate) lines.push({ text: dateTimeBR(info.date || new Date()), frac: 0.15, bold: false, alpha: 0.88 });
+  if (s.showDate) lines.push({ text: dateTimeBR(info.date || new Date()), frac: 0.165, bold: true, alpha: 0.96 });
   if (outsideInfo && s.showKm) {
     const ph = outsidePhrase(loc);
-    if (ph) lines.push({ text: ph, frac: 0.105, alpha: 0.82 });
+    if (ph) lines.push({ text: ph, frac: 0.112, bold: true, alpha: 0.92 });
   }
   if (s.showKm && kmOk && s.showDirection && loc.kmDir && (!loc.outside || s.showKmFar || outsideInfo)) {
-    lines.push({ text: loc.kmDir, frac: 0.095, alpha: 0.82 });
+    lines.push({ text: loc.kmDir, frac: 0.102, bold: true, alpha: 0.90 });
   }
-  if (s.showGps) lines.push({ text: gpsText(loc), frac: 0.12, bold: false, alpha: 0.70 });
+  if (s.showGps) lines.push({ text: gpsText(loc), frac: 0.128, bold: true, alpha: 0.88 });
 
   const scale = w / 1920;
   ctx.save();
   if (lines.length) {
-    const bh = h * 0.20;
+    const bh = h * 0.235;
     const grad = ctx.createLinearGradient(0, h - bh, 0, h);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(0.25, 'rgba(0,0,0,' + (140 / 255).toFixed(3) + ')');
-    grad.addColorStop(1, 'rgba(0,0,0,' + (230 / 255).toFixed(3) + ')');
+    grad.addColorStop(0.22, 'rgba(0,0,0,' + (165 / 255).toFixed(3) + ')');
+    grad.addColorStop(1, 'rgba(0,0,0,' + (235 / 255).toFixed(3) + ')');
     ctx.fillStyle = grad;
     ctx.fillRect(0, h - bh, w, bh);
 
@@ -1287,17 +1300,20 @@ function drawOverlay(ctx, w, h, info) {
       ctx.save();
       ctx.translate(20 * scale, y);
       ctx.scale(scaleX, 1);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = fontSize * 0.085;
+      ctx.strokeStyle = 'rgba(0,0,0,' + Math.min(0.96, (line.alpha || 0.9) * 0.98).toFixed(3) + ')';
+      ctx.strokeText(line.text, 0, 0);
       if (s.yellowOutline) {
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.lineWidth = fontSize * 0.065;
-        ctx.strokeStyle = 'rgba(4,9,18,' + Math.min(0.84, line.alpha * 0.88).toFixed(3) + ')';
+        ctx.lineWidth = fontSize * 0.035;
+        ctx.strokeStyle = 'rgba(30,24,0,0.55)';
         ctx.strokeText(line.text, 0, 0);
       }
       ctx.fillStyle = s.yellowOutline ? YELLOW_FILL : 'rgba(255,255,255,' + line.alpha.toFixed(3) + ')';
       ctx.fillText(line.text, 0, 0);
       ctx.restore();
-      y -= bh * Math.max(line.frac * 1.27, 0.135);
+      y -= bh * Math.max(line.frac * 1.24, 0.145);
     }
   }
   const lb = String(info.label || '').trim().slice(0, 24);
@@ -1530,9 +1546,9 @@ function cacheDom() {
     'videoPill', 'reportCard', 'repLote', 'repCount', 'repBar', 'btnExtraPhoto', 'repState', 'repSaved', 'modeSeg', 'btnCamSettings',
     'shutterSlot', 'btnCamBack', 'finalOverlay', 'finalText', 'btnGalleryBack', 'galleryCount', 'btnGallerySelect', 'btnGalleryView', 'galleryContent',
     'galleryToolbar', 'btnGalleryDelete', 'btnGalleryDownload', 'btnGalleryShare', 'btnGalleryCopy', 'btnGalleryCrop', 'btnGalleryPdf', 'btnGalleryZip',
-    'gallerySelInfo', 'btnGallerySelectAll', 'btnGalleryCancelSel', 'sheetWrap', 'sheetScroll', 'btnCloseSheet', 'progChip', 'progStart',
+    'gallerySelInfo', 'btnGallerySelectAll', 'btnGallerySelectNone', 'btnGalleryCancelSel', 'sheetWrap', 'sheetScroll', 'btnCloseSheet', 'progChip', 'progStart',
     'progEnd', 'progStatus', 'btnArmProgram', 'btnCancelProgram', 'setLabel', 'setInterval', 'setBatch', 'csvBusy', 'csvBases', 'setCamera',
-    'btnImportCsv', 'csvFileInput', 'btnImportSample', 'btnAskNotif', 'btnAskGeo', 'btnClearData', 'modalWrap', 'flash', 'toastRoot',
+    'btnImportCsv', 'csvFileInput', 'btnImportSample', 'btnAskNotif', 'btnAskGeo', 'btnClearData', 'modalWrap', 'flash', 'saveFlash', 'cleanStatus', 'toastRoot',
     'btnExtraPhoto'];
   const map = {
     'screen-home': 'screenHome', 'screen-camera': 'screenCamera', 'screen-gallery': 'screenGallery'
@@ -1558,6 +1574,25 @@ function toast(msg, kind, ms) {
     el.classList.remove('show');
     setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
   }, ms);
+}
+
+let saveFlashTimer = null;
+function showSaveFlash(msg, ms) {
+  if (!dom.saveFlash) return;
+  dom.saveFlash.textContent = msg || 'Salvo';
+  dom.saveFlash.classList.add('show');
+  clearTimeout(saveFlashTimer);
+  saveFlashTimer = setTimeout(() => { try { dom.saveFlash.classList.remove('show'); } catch(_){} }, ms || 1400);
+}
+
+function reportStatusText() {
+  const r = state.report || {};
+  if (r.active) {
+    if (r.paused) return 'Pausado';
+    if (r.finalizing) return 'Finalizando...';
+    return 'Lote ' + (r.batch || 1) + ' · ' + (r.count || 0) + '/' + (r.batchSize || 0);
+  }
+  return '';
 }
 
 function flashScreen() {
@@ -2224,8 +2259,24 @@ function stopCamera() {
   clearTimeout(cleanTimer);
 }
 
+function updateCleanStatus() {
+  if (!dom.cleanStatus) return;
+  const r = state.report || {};
+  let txt = '';
+  if (r.active && !r.finalizing) {
+    txt = r.paused ? 'Relatório pausado · toque para controles' : ('Capturando · Lote ' + (r.batch||1) + ' · ' + (r.count||0) + '/' + (r.batchSize||0));
+  } else if (r.finalizing) {
+    txt = 'Finalizando relatório...';
+  } else if (state.video && state.video.recording) {
+    txt = 'Gravando vídeo...';
+  }
+  dom.cleanStatus.textContent = txt;
+  dom.cleanStatus.classList.toggle('show', !!(state.clean && txt));
+}
+
 function resetCleanTimer() {
   if (state.clean) { state.clean = false; dom.screenCamera.classList.remove('clean'); }
+  if (dom.cleanStatus) dom.cleanStatus.classList.remove('show');
   clearTimeout(cleanTimer);
   if (state.screen !== 'camera') return;
   const keep = (state.video && state.video.recording && state.video.narrating && state.video.audioAvailable);
@@ -2236,6 +2287,7 @@ function resetCleanTimer() {
       state.clean = true;
       dom.screenCamera.classList.add('clean');
       closeBrightPanel();
+      updateCleanStatus();
     }
   }, 4000);
 }
@@ -2286,7 +2338,7 @@ async function takePhoto(extra) {
     const name = (extra ? 'FOTO_EXTRA_KM_' : 'FOTO_KM_') + tag + '_' + stamp(d) + '.jpg';
     const day = dayFolder(d);
     await savePhotoBlob(blob, name, { day, km: kmText });
-    /* foto salva sem toast para não poluir no celular */
+    showSaveFlash(extra ? 'Foto extra salva ✓' : 'Foto salva ✓', 1200);
   } catch (e) {
     console.warn('takePhoto', e);
     toast('Falha ao capturar foto', 'error', 2600);
@@ -3098,6 +3150,7 @@ function updateCameraUI() {
   renderProgramBanners();
   updateMinimalStatus();
   updateBrightnessUI();
+  updateCleanStatus();
 }
 
 function updateHomeUI() {
@@ -3715,8 +3768,12 @@ function bindGalleryEvents() {
     renderGallery();
   });
   dom.btnGallerySelectAll.addEventListener('click', () => {
-    if (state.gallerySelection.size === state.galleryItems.length && state.galleryItems.length > 0) state.gallerySelection.clear();
-    else state.galleryItems.forEach((it) => state.gallerySelection.add(it.id));
+    state.gallerySelection.clear();
+    state.galleryItems.forEach((it) => state.gallerySelection.add(it.id));
+    setSelectionMode(true);
+  });
+  if (dom.btnGallerySelectNone) dom.btnGallerySelectNone.addEventListener('click', () => {
+    state.gallerySelection.clear();
     setSelectionMode(true);
   });
   dom.galleryContent.addEventListener('pointerdown', (e) => {
