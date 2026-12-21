@@ -586,6 +586,13 @@ button{cursor:pointer}
         </div>
 
         <div class="glass-card">
+          <div class="sec-label">Pasta de saída (Downloads)</div>
+          <p class="muted small" style="margin:7px 0 8px">Para salvar em <b>Downloads/km/DD-MM-AAAA</b> como no app, escolha a pasta <b>Downloads</b>. Se o navegador não permitir escolher pasta, os arquivos serão baixados normalmente para o Downloads.</p>
+          <button class="secondary-btn" id="btnPickFolder" style="width:100%" data-icon="folder"><span>Escolher pasta Downloads</span></button>
+          <div id="folderStatus" class="muted tiny" style="margin-top:8px">Pasta: padrão do navegador (Downloads)</div>
+        </div>
+
+        <div class="glass-card">
           <div class="sec-label">Sobre</div>
           <p class="muted small" style="margin:0 0 6px">KmReport web: mesma proposta do APK, com KM, GPS, data/hora, foto, vídeo, relatório em PDF por lote, galeria e captura programada. No navegador, a captura programada funciona com a página aberta; o vídeo depende do suporte do navegador.</p>
           <div class="link-row">
@@ -1161,7 +1168,994 @@ function kmDirection(samples) {
   const dkm = last.km - ref.km;
   const speed = Math.abs(dkm) / (dt / 3600);
   if (Math.abs(dkm) < 0.012 || speed < 1.5) return '';
-  return dkm > 0 ? 'Sentido Norte (KM ↑)' : 'Sentido Sul (KM ↓)';
+  return dkm > 0 ? 'KM aumentando (↑)' : 'KM diminuindo (↓)';
+}
+function outsideFallbackText(loc) {
+  const d = formatOutsideMeters(loc.dist);
+  return 'Fora da rodovia' + (d ? (' · Distante ' + d.replace(/^~\s*/, '')) : '');
+}
+
+/**
+ * Desenha overlay no canvas (w x h). Usa as mesmas proporções do app nativo:
+ * faixa inferior de 20%, linhas com frações de fonte, gradiente e pílula de etiqueta.
+ */
+function drawOverlay(ctx, w, h, info) {
+  const s = info.settings || DEFAULT_SETTINGS;
+  const loc = info.loc || state.loc;
+  const lines = [];
+  const kmOk = loc.km != null;
+  const outsideInfo = loc.outside && s.showOutsideInfo && kmOk;
+  if (s.showKm && kmOk) {
+    if (!loc.outside) {
+      lines.push({ text: 'KM ' + fmtKm(loc.km), frac: 0.24, bold: true, alpha: 1.0 });
+    } else if (s.showKmFar || outsideInfo) {
+      lines.push({ text: 'KM ref. ' + fmtKm(loc.km), frac: 0.15, bold: true, alpha: 0.94 });
+    }
+  }
+  if (s.showDate) lines.push({ text: dateTimeBR(info.date || new Date()), frac: 0.15, bold: false, alpha: 0.88 });
+  if (outsideInfo && s.showKm) {
+    const ph = outsidePhrase(loc);
+    if (ph) lines.push({ text: ph, frac: 0.105, alpha: 0.82 });
+  }
+  if (s.showKm && kmOk && s.showDirection && loc.kmDir && (!loc.outside || s.showKmFar || outsideInfo)) {
+    lines.push({ text: loc.kmDir, frac: 0.095, alpha: 0.82 });
+  }
+  if (s.showGps) lines.push({ text: gpsText(loc), frac: 0.12, bold: false, alpha: 0.70 });
+
+  const scale = w / 1920;
+  ctx.save();
+  if (lines.length) {
+    const bh = h * 0.20;
+    const grad = ctx.createLinearGradient(0, h - bh, 0, h);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(0.25, 'rgba(0,0,0,' + (140 / 255).toFixed(3) + ')');
+    grad.addColorStop(1, 'rgba(0,0,0,' + (230 / 255).toFixed(3) + ')');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, h - bh, w, bh);
+
+    const maxW = w - 40 * scale;
+    let y = h - 20 * scale;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i];
+      const fontSize = bh * line.frac;
+      const fillColor = s.yellowOutline ? YELLOW_FILL : '#FFFFFF';
+      ctx.font = (line.bold ? '700 ' : '400 ') + fontSize + 'px sans-serif';
+      const mw = ctx.measureText(line.text).width;
+      const scaleX = (mw > maxW && mw > 0) ? maxW / mw : 1;
+      ctx.save();
+      ctx.translate(20 * scale, y);
+      ctx.scale(scaleX, 1);
+      if (s.yellowOutline) {
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = fontSize * 0.065;
+        ctx.strokeStyle = 'rgba(4,9,18,' + Math.min(0.84, line.alpha * 0.88).toFixed(3) + ')';
+        ctx.strokeText(line.text, 0, 0);
+      }
+      ctx.fillStyle = s.yellowOutline ? YELLOW_FILL : 'rgba(255,255,255,' + line.alpha.toFixed(3) + ')';
+      ctx.fillText(line.text, 0, 0);
+      ctx.restore();
+      y -= bh * Math.max(line.frac * 1.27, 0.135);
+    }
+  }
+  const lb = String(info.label || '').trim().slice(0, 24);
+  if (lb && s.showLabel) {
+    const fs = h * 0.035;
+    ctx.font = '700 ' + fs + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const px = fs * 0.8, py = fs * 0.5;
+    const tw = ctx.measureText(lb).width;
+    const bw = tw + px * 2, boxH = fs + py * 2;
+    const x = w - bw - 30 * scale, yTop = 30 * scale;
+    const r = 10 * scale;
+    ctx.fillStyle = 'rgba(34,211,238,' + (235 / 255).toFixed(3) + ')';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, yTop, bw, boxH, r);
+    else {
+      ctx.moveTo(x + r, yTop); ctx.lineTo(x + bw - r, yTop); ctx.quadraticCurveTo(x + bw, yTop, x + bw, yTop + r);
+      ctx.lineTo(x + bw, yTop + boxH - r); ctx.quadraticCurveTo(x + bw, yTop + boxH, x + bw - r, yTop + boxH);
+      ctx.lineTo(x + r, yTop + boxH); ctx.quadraticCurveTo(x, yTop + boxH, x, yTop + boxH - r);
+      ctx.lineTo(x, yTop + r); ctx.quadraticCurveTo(x, yTop, x + r, yTop); ctx.closePath();
+    }
+    ctx.fill();
+    ctx.fillStyle = '#000000';
+    ctx.fillText(lb, x + bw / 2, yTop + boxH / 2 + fs * 0.02);
+  }
+  ctx.restore();
+}
+
+/* ============================================================
+   7. PDF (DCTDecode) e ZIP (store) Geradores
+   ============================================================ */
+function asciiBytes(str) {
+  const out = new Uint8Array(str.length);
+  for (let i = 0; i < str.length; i++) out[i] = str.charCodeAt(i) & 0xFF;
+  return out;
+}
+async function jpegInfoFromBytes(buf) {
+  if (buf.length < 4 || buf[0] !== 0xFF || buf[1] !== 0xD8) throw new Error('não é JPEG');
+  let p = 2;
+  while (p < buf.length) {
+    if (buf[p] !== 0xFF) { p++; continue; }
+    let m = buf[p + 1]; p += 2;
+    while (m === 0xFF && p < buf.length) { m = buf[p]; p++; }
+    if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) continue;
+    if (m === 0xD9) break;
+    if (p + 1 >= buf.length) break;
+    const len = (buf[p] << 8) | buf[p + 1];
+    if (len < 2) break;
+    const isSof = m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC;
+    if (isSof) {
+      if (len < 8 || p + 7 >= buf.length) break;
+      const h = (buf[p + 3] << 8) | buf[p + 4];
+      const w = (buf[p + 5] << 8) | buf[p + 6];
+      const c = buf[p + 7];
+      if (w <= 0 || h <= 0 || c <= 0) throw new Error('SOF inválido');
+      return { w, h, c };
+    }
+    p += len;
+  }
+  throw new Error('sem SOF');
+}
+function fmtPt(v) {
+  const r = Math.round(v * 100);
+  if (r % 100 === 0) return String(Math.trunc(r / 100));
+  return (r / 100).toFixed(2);
+}
+
+function sanitizeName(name) {
+  return String(name || 'arquivo').replace(/[\\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'arquivo';
+}
+async function ensureJpeg1920(blob, quality) {
+  // Garante JPEG em 1920x1080 para o PDF personalizado (mesmo padrão do relatório).
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = url;
+    });
+    const W = 1920, H = 1080;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    const scale = Math.max(W/iw, H/ih);
+    const sw = W/scale, sh = H/scale;
+    const sx = (iw - sw)/2, sy = (ih - sh)/2;
+    ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    const out = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', quality || 0.92));
+    return out || blob;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function buildPdf(blobs) {
+  if (!blobs || !blobs.length) throw new Error('sem imagens');
+  const n = blobs.length;
+  const bufs = new Array(n), infos = new Array(n);
+  for (let i = 0; i < n; i++) {
+    bufs[i] = new Uint8Array(await blobs[i].arrayBuffer());
+    infos[i] = await jpegInfoFromBytes(bufs[i]);
+  }
+  const chunks = []; let pos = 0;
+  const write = (x) => {
+    const u = (x instanceof Uint8Array) ? x : asciiBytes(x);
+    chunks.push(u); pos += u.length;
+  };
+  const pad10 = (v) => { const s = String(v); return '0'.repeat(Math.max(0, 10 - s.length)) + s; };
+  const maxObj = 2 + 3 * n;
+  const offs = new Array(maxObj + 1).fill(0);
+  write(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+  offs[1] = pos;
+  write('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  let kids = '';
+  for (let i = 0; i < n; i++) { if (i > 0) kids += ' '; kids += (3 + i * 3) + ' 0 R'; }
+  offs[2] = pos;
+  write('2 0 obj\n<< /Type /Pages /Kids [ ' + kids + ' ] /Count ' + n + ' >>\nendobj\n');
+  for (let i = 0; i < n; i++) {
+    const p = 3 + i * 3, c = p + 1, im = p + 2, info = infos[i];
+    const ws = fmtPt(info.w * 0.75), hs = fmtPt(info.h * 0.75);
+    const cs = info.c === 1 ? '/DeviceGray' : (info.c === 4 ? '/DeviceCMYK' : '/DeviceRGB');
+    const jlen = bufs[i].length;
+    offs[p] = pos;
+    write(p + ' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 ' + ws + ' ' + hs +
+      ' ] /Resources << /XObject << /Im0 ' + im + ' 0 R >> >> /Contents ' + c + ' 0 R >>\nendobj\n');
+    const content = 'q\n' + ws + ' 0 0 ' + hs + ' 0 0 cm\n/Im0 Do\nQ\n';
+    offs[c] = pos;
+    write(c + ' 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream\nendobj\n');
+    offs[im] = pos;
+    write(im + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + info.w + ' /Height ' + info.h +
+      ' /ColorSpace ' + cs + ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jlen + ' >>\nstream\n');
+    write(bufs[i]);
+    write('\nendstream\nendobj\n');
+  }
+  const xrefPos = pos;
+  let x = 'xref\n0 ' + (maxObj + 1) + '\n0000000000 65535 f \n';
+  for (let i = 1; i <= maxObj; i++) x += pad10(offs[i]) + ' 00000 n \n';
+  x += 'trailer\n<< /Size ' + (maxObj + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF\n';
+  write(x);
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function dosDateTime(d) {
+  const time = ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | (Math.floor(d.getSeconds() / 2) & 31);
+  const date = (((Math.max(1980, d.getFullYear()) - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31);
+  return { time, date };
+}
+async function buildZip(entries) {
+  const parts = [], central = [];
+  let offset = 0;
+  const enc = new TextEncoder();
+  for (const e of entries) {
+    const data = new Uint8Array(await e.blob.arrayBuffer());
+    const name = enc.encode(e.name);
+    const crc = crc32(data);
+    const dt = dosDateTime(e.date || new Date());
+    const lh = new Uint8Array(30 + name.length), dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true);
+    dv.setUint16(8, 0, true); dv.setUint16(10, dt.time, true); dv.setUint16(12, dt.date, true);
+    dv.setUint32(14, crc, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true);
+    dv.setUint16(26, name.length, true); dv.setUint16(28, 0, true);
+    lh.set(name, 30);
+    parts.push(lh, data);
+    const ch = new Uint8Array(46 + name.length), cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint16(12, dt.time, true); cv.setUint16(14, dt.date, true);
+    cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
+    ch.set(name, 46);
+    central.push(ch);
+    offset += lh.length + data.length;
+  }
+  let cdSize = 0;
+  for (const c of central) cdSize += c.length;
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { parseCsv, parseNum, parseKmInput, fmtKm, kmTag, dayFolder, stamp, labelFromFile, buildBase, nearestInBase, buildPdf, buildZip, jpegInfoFromBytes, cellKeyNum, haversineMeters };
+}
+
+/* ============================================================
+   8. Runtime: DOM, toasts, flash, notificações, downloads
+   ============================================================ */
+const dom = {};
+const cam = {
+  stream: null, audioStream: null, audioTrack: null, ready: false, starting: false, deviceId: '', devices: [],
+  mediaRecorder: null, recStream: null, recChunks: [],
+  snapCanvas: null, snapCtx: null
+};
+let renderRaf = null;
+let reportTimer = null, reportNextTick = 0, reportBusy = false, flushing = false;
+let busyWaiters = [];
+let recoveryChain = Promise.resolve();
+let stationarySince = 0;
+let videoTimer = null;
+let geoWatchId = null, lastGeo = null, lastSpeedKmh = null, lastGeoErrAt = 0;
+let cleanTimer = null, brightnessCloseTimer = null;
+let hudTicker = null;
+let endBannerTimer = null;
+let wakeLock = null;
+let galleryObjectUrls = [];
+let cropState = null;
+
+const screenEls = () => ({ home: dom.screenHome, camera: dom.screenCamera, gallery: dom.screenGallery });
+
+function cacheDom() {
+  const ids = ['app', 'screen-home', 'screen-camera', 'screen-gallery', 'btnHomeGallery', 'btnHomeSettings', 'homeProgram', 'homeRecover',
+    'btnStartCamera', 'btnInstall', 'camVideo', 'camView', 'camRec', 'camDim', 'hudTop', 'kmCard', 'hudKm', 'hudKmLabel', 'hudGpsDot', 'hudAcc',
+    'hudOutside', 'hudOutsideDist', 'hudOutsidePhrase', 'hudOutsideAddr', 'hudDateCard', 'hudDate', 'hudTime', 'hudLabel', 'btnBrightness',
+    'hudMinimal', 'minKm', 'minKmLabel', 'minGpsDot', 'minAcc', 'minOutside', 'minStatus', 'minStatusTxt', 'camBanner', 'brightPanel', 'brightSlider',
+    'brightVal', 'btnBrightSystem', 'camFallback', 'fallbackTitle', 'fallbackText', 'btnRetryCamera', 'btnFallbackBack', 'camControls',
+    'videoPill', 'reportCard', 'repLote', 'repCount', 'repBar', 'btnExtraPhoto', 'repState', 'repSaved', 'modeSeg', 'btnCamSettings',
+    'shutterSlot', 'btnCamBack', 'finalOverlay', 'finalText', 'btnGalleryBack', 'galleryCount', 'btnGallerySelect', 'btnGalleryView', 'galleryContent',
+    'galleryToolbar', 'btnGalleryDelete', 'btnGalleryDownload', 'btnGalleryShare', 'btnGalleryCopy', 'btnGalleryCrop', 'btnGalleryPdf', 'btnGalleryZip',
+    'gallerySelInfo', 'btnGallerySelectAll', 'btnGalleryCancelSel', 'sheetWrap', 'sheetScroll', 'btnCloseSheet', 'progChip', 'progStart',
+    'progEnd', 'progStatus', 'btnArmProgram', 'btnCancelProgram', 'setLabel', 'setInterval', 'setBatch', 'csvBusy', 'csvBases', 'setCamera',
+    'btnImportCsv', 'csvFileInput', 'btnImportSample', 'btnAskNotif', 'btnAskGeo', 'btnClearData', 'modalWrap', 'flash', 'toastRoot',
+    'btnExtraPhoto'];
+  const map = {
+    'screen-home': 'screenHome', 'screen-camera': 'screenCamera', 'screen-gallery': 'screenGallery'
+  };
+  for (const id of ids) {
+    const key = map[id] || id.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+    dom[key] = $(id);
+  }
+  dom.camViewCtx = dom.camView.getContext('2d');
+  dom.camRecCtx = dom.camRec.getContext('2d');
+}
+
+function toast(msg, kind, ms) {
+  if (!dom.toastRoot) return;
+  kind = kind || 'info'; ms = ms || 2600;
+  while (dom.toastRoot.children.length >= 3) dom.toastRoot.removeChild(dom.toastRoot.firstChild);
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  dom.toastRoot.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
+  }, ms);
+}
+
+function flashScreen() {
+  if (!dom.flash) return;
+  dom.flash.classList.add('on');
+  setTimeout(() => dom.flash.classList.remove('on'), 90);
+}
+
+function buzz(ms) {
+  try { if (navigator.vibrate) navigator.vibrate(ms || 12); } catch (_) {}
+}
+
+function notifyNow(title, body) {
+  if (typeof Notification === 'undefined') return;
+  if (Notification.permission !== 'granted') return;
+  if (document.visibilityState === 'visible' && state.screen === 'camera') return;
+  try {
+    const n = new Notification(title, { body: body || '', icon: 'icon-192.png', tag: 'kmreport-program', renotify: true });
+    n.onclick = () => { try { window.focus(); n.close(); } catch (_) {} };
+  } catch (_) {}
+}
+
+async function requestNotifPermission() {
+  if (typeof Notification === 'undefined') { toast('Notificações não suportadas neste navegador', 'info', 2600); return false; }
+  if (Notification.permission === 'granted') { toast('Notificações já permitidas ✓', 'ok', 2000); return true; }
+  if (Notification.permission === 'denied') { toast('Notificações bloqueadas — libere nas configurações do site', 'error', 3000); return false; }
+  try {
+    const p = await Notification.requestPermission();
+    toast(p === 'granted' ? 'Notificações permitidas ✓' : 'Notificações não permitidas', p === 'granted' ? 'ok' : 'info', 2400);
+    updateSettingsSheetUI();
+    return p === 'granted';
+  } catch (_) { return false; }
+}
+
+function downloadBlob(blob, name) {
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (_) {} }, 60000);
+    return true;
+  } catch (e) { console.warn('download', e); toast('Falha ao baixar arquivo', 'error'); return false; }
+}
+
+// --- Salvamento em disco (Downloads/km/DD-MM-AAAA) ---
+const FS_DB = 'kmreport-fs';
+async function fsDbOpen(){
+  return new Promise((resolve)=>{
+    try {
+      const rq=indexedDB.open(FS_DB,1);
+      rq.onupgradeneeded=()=>{ try{ rq.result.createObjectStore('kv'); }catch(_){} };
+      rq.onsuccess=()=>resolve(rq.result);
+      rq.onerror=()=>resolve(null);
+    } catch(_) { resolve(null); }
+  });
+}
+async function fsDbGet(key){
+  const db=await fsDbOpen(); if(!db) return null;
+  return new Promise((resolve)=>{ try{ const tx=db.transaction('kv','readonly'); const rq=tx.objectStore('kv').get(key); rq.onsuccess=()=>resolve(rq.result||null); rq.onerror=()=>resolve(null);}catch(_){resolve(null);} });
+}
+async function fsDbSet(key,val){
+  const db=await fsDbOpen(); if(!db) return false;
+  return new Promise((resolve)=>{ try{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(val,key); tx.oncomplete=()=>resolve(true); tx.onerror=()=>resolve(false);}catch(_){resolve(false);} });
+}
+async function getSavedDirHandle(){
+  try { return await fsDbGet('dir'); } catch(_) { return null; }
+}
+async function pickSaveFolder(){
+  if (!window.showDirectoryPicker) {
+    toast('Seu navegador não permite escolher pasta. Os arquivos serão baixados em Downloads.', 'info', 3200);
+    return null;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({ mode:'readwrite' });
+    await fsDbSet('dir', handle);
+    state.saveDirHandle = handle;
+    toast('✓ Pasta de saída configurada', 'ok', 2200);
+    return handle;
+  } catch(e) {
+    if (e && e.name === 'AbortError') return null;
+    console.warn('pickSaveFolder', e);
+    toast('Não foi possível selecionar a pasta', 'error', 2600);
+    return null;
+  }
+}
+async function ensureDirPermission(handle, write){
+  if (!handle) return false;
+  try {
+    const opts = { mode: write ? 'readwrite' : 'read' };
+    if ((await handle.queryPermission(opts)) === 'granted') return true;
+    if ((await handle.requestPermission(opts)) === 'granted') return true;
+  } catch(_) {}
+  return false;
+}
+async function saveBlobToKmFolder(blob, day, name){
+  try {
+    let root = state.saveDirHandle || await getSavedDirHandle();
+    if (root && !(await ensureDirPermission(root, true))) root = null;
+    if (!root) return false;
+    const kmDir = await root.getDirectoryHandle('km', { create: true });
+    const dayDir = await kmDir.getDirectoryHandle(day || dayFolder(new Date()), { create: true });
+    const fh = await dayDir.getFileHandle(name, { create: true });
+    const w = await fh.createWritable();
+    await w.write(blob);
+    await w.close();
+    state.saveDirHandle = root;
+    return true;
+  } catch(e) {
+    console.warn('saveBlobToKmFolder', e);
+    return false;
+  }
+}
+async function saveFileToDevice(blob, name, day, opts){
+  opts = opts || {};
+  const savedToFolder = await saveBlobToKmFolder(blob, day, name);
+  if (savedToFolder) return { ok:true, where:'folder' };
+  if (opts.autoDownload !== false) {
+    const ok = downloadBlob(blob, name);
+    return { ok, where:'download' };
+  }
+  return { ok:false, where:'none' };
+}
+
+function uuid() {
+  try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (_) {}
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 11);
+}
+function fmtKm(v) {
+  return (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+}
+function kmTag(kmText) {
+  return String(kmText == null ? '---' : kmText).replace(/[^0-9A-Za-z.-]/g, '_');
+}
+function dayFolder(d) {
+  d = d || new Date();
+  return pad2(d.getDate()) + '-' + pad2(d.getMonth() + 1) + '-' + d.getFullYear();
+}
+function stamp(d) {
+  d = d || new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + '_' +
+    pad2(d.getHours()) + '-' + pad2(d.getMinutes()) + '-' + pad2(d.getSeconds());
+}
+function dateBR(d) {
+  d = d || new Date();
+  return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear();
+}
+function timeBR(d) {
+  d = d || new Date();
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+}
+function dateTimeBR(d) {
+  return dateBR(d) + ' ' + timeBR(d);
+}
+function formatElapsed(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
+}
+function fmtBytes(b) {
+  b = Number(b) || 0;
+  if (b < 1024) return b + ' B';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(0) + ' KB';
+  return (b / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB';
+}
+function parseNum(raw) {
+  let t = String(raw == null ? '' : raw).trim().replace(/^"|"$/g, '');
+  if (!t) return null;
+  t = t.replace(/\s+/g, '');
+  const hasComma = t.includes(','), hasDot = t.includes('.');
+  let v;
+  if (hasComma && hasDot) {
+    v = t.lastIndexOf(',') > t.lastIndexOf('.')
+      ? parseFloat(t.replace(/\./g, '').replace(',', '.'))
+      : parseFloat(t.replace(/,/g, ''));
+  } else if (hasComma) {
+    v = parseFloat(t.replace(',', '.'));
+  } else {
+    v = parseFloat(t);
+  }
+  return Number.isFinite(v) ? v : null;
+}
+function parseKmInput(txt) {
+  const raw = String(txt == null ? '' : txt).trim().replace(',', '.');
+  if (!raw) return null;
+  const v = Number(raw);
+  if (!Number.isFinite(v) || v < 0 || v > 99999) return null;
+  return v;
+}
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180, R = 6371000;
+  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/* ============================================================
+   2. Ícones (SVG inline, traço)
+   ============================================================ */
+const SVG = (inner, vb) => `<svg viewBox="${vb || '0 0 24 24'}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const ICONS = {
+  camera: SVG('<path d="M4 8h2.2l1.4-2h8.8l1.4 2H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.6"/>'),
+  gallery: SVG('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.4" cy="9.2" r="1.6"/><path d="m4 17 5-5 4 4 2.5-2.5L20 18"/>'),
+  settings: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 7.08 4.14l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/>'),
+  back: SVG('<path d="M15 5l-7 7 7 7"/>'),
+  brightness: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>'),
+  close: SVG('<path d="M6 6l12 12M18 6 6 18"/>'),
+  trash: SVG('<path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2a1 1 0 0 0 1 .8h7.4a1 1 0 0 0 1-.8L17.5 7M10 11v5M14 11v5"/>'),
+  download: SVG('<path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4 19.5h16"/>'),
+  share: SVG('<circle cx="6" cy="12" r="2.4"/><circle cx="17.5" cy="5.5" r="2.4"/><circle cx="17.5" cy="18.5" r="2.4"/><path d="m8.2 10.8 7.2-4.2M8.2 13.2l7.2 4.2"/>'),
+  copy: SVG('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/>'),
+  crop: SVG('<path d="M6.5 2.5v15h15M2.5 6.5h15v15"/>'),
+  zip: SVG('<path d="M5 3h14v18H5zM10 3v4M10 9v2M10 13v2M10 17v2"/>'),
+  pdf: SVG('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M9.5 14.5c1.6.4 4 .4 5.2 0M11 12v6"/>'),
+  video: SVG('<rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/>'),
+  folder: SVG('<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2.2h6.5A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>'),
+  play: SVG('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>'),
+  stop: SVG('<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>'),
+  check: SVG('<path d="m5 12.5 4.5 4.5L19 7.5"/>')
+};
+
+/* ============================================================
+   3. IndexedDB (com fallback em memória)
+   ============================================================ */
+const Stores = ['files', 'recovery', 'bases'];
+const memStores = { files: new Map(), recovery: new Map(), bases: new Map() };
+let dbPromise = null;
+let dbUsable = true;
+
+function openDb() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    try {
+      const rq = indexedDB.open(DB_NAME, DB_VERSION);
+      rq.onupgradeneeded = () => {
+        const db = rq.result;
+        if (!db.objectStoreNames.contains('files')) db.createObjectStore('files', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('recovery')) db.createObjectStore('recovery', { keyPath: 'key' });
+        if (!db.objectStoreNames.contains('bases')) db.createObjectStore('bases', { keyPath: 'key' });
+      };
+      rq.onsuccess = () => resolve(rq.result);
+      rq.onerror = () => reject(rq.error || new Error('IndexedDB indisponível'));
+    } catch (e) { reject(e); }
+  }).catch((e) => {
+    dbUsable = false;
+    console.warn('IndexedDB indisponível, usando memória:', e);
+    return null;
+  });
+  return dbPromise;
+}
+
+async function storeOp(store, mode, fn) {
+  const db = await openDb();
+  if (!db) return fn(null);
+  return new Promise((resolve, reject) => {
+    try {
+      const tx = db.transaction(store, mode);
+      const os = tx.objectStore(store);
+      let result;
+      const rq = fn(os);
+      if (rq && typeof rq === 'object' && 'onsuccess' in rq) {
+        rq.onsuccess = () => { result = rq.result; };
+        rq.onerror = () => reject(rq.error);
+      }
+      tx.oncomplete = () => resolve(result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('tx abort'));
+    } catch (e) { reject(e); }
+  });
+}
+
+const DB = {
+  async put(store, val) {
+    const db = await openDb();
+    if (!db) {
+      const key = store === 'files' ? val.id : (store === 'recovery' ? val.key : val.key);
+      memStores[store].set(key, val);
+      return;
+    }
+    await storeOp(store, 'readwrite', (os) => os.put(val));
+  },
+  async get(store, key) {
+    const db = await openDb();
+    if (!db) return memStores[store].get(key);
+    return storeOp(store, 'readonly', (os) => os.get(key));
+  },
+  async getAll(store) {
+    const db = await openDb();
+    if (!db) return Array.from(memStores[store].values());
+    const res = await storeOp(store, 'readonly', (os) => os.getAll());
+    return res || [];
+  },
+  async del(store, key) {
+    const db = await openDb();
+    if (!db) { memStores[store].delete(key); return; }
+    await storeOp(store, 'readwrite', (os) => os.delete(key));
+  },
+  async clear(store) {
+    const db = await openDb();
+    if (!db) { memStores[store].clear(); return; }
+    await storeOp(store, 'readwrite', (os) => os.clear());
+  }
+};
+
+const FilesRepo = {
+  async add(item) {
+    if (!item.id) item.id = uuid();
+    if (!item.created) item.created = Date.now();
+    item.size = item.blob ? item.blob.size : (item.size || 0);
+    await DB.put('files', item);
+    return item;
+  },
+  async all() { return DB.getAll('files'); },
+  async remove(id) { return DB.del('files', id); },
+  async clear() { return DB.clear('files'); }
+};
+
+/* ============================================================
+   4. Base de KM (CSV) — mesmo parser e busca espacial do APK
+   ============================================================ */
+function labelFromFile(name) {
+  let n = String(name || '').split(/[\\/]/).pop();
+  if (/\.csv$/i.test(n)) n = n.slice(0, -4);
+  n = n.split('.')[0].trim();
+  n = n.replace(/[^0-9A-Za-zÀ-ÿ _-]/g, '_').replace(/\s+/g, ' ').trim();
+  const up = n.toUpperCase();
+  if (up === 'SNVBR116SPRJ' || up === 'SNVBR116' || up.startsWith('SNVBR116')) return 'BR-116';
+  if (!up) return 'rodovia';
+  return n.slice(0, 40);
+}
+
+function parseCsv(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+  const kmA = [], latA = [], lonA = [];
+  let idxKm = 0, idxLat = 1, idxLon = 2, headerChecked = false, delim = ';';
+  for (let raw of lines) {
+    const line = raw.trim().replace(/^\uFEFF/, '');
+    if (!line) continue;
+    if (!headerChecked) {
+      headerChecked = true;
+      if (line.includes(';')) delim = ';';
+      else if (line.includes('\t')) delim = '\t';
+      else if ((line.match(/,/g) || []).length >= 2) delim = ',';
+      else delim = ';';
+      const upper = line.toUpperCase();
+      if (upper.includes('KM') && (upper.includes('LAT') || upper.includes('LONG'))) {
+        const cols = line.split(delim).map((s) => s.trim().toUpperCase());
+        const k = cols.findIndex((s) => s === 'KM' || s.startsWith('KM'));
+        const la = cols.findIndex((s) => s.startsWith('LAT'));
+        const lo = cols.findIndex((s) => s.startsWith('LON'));
+        if (k >= 0) idxKm = k;
+        if (la >= 0) idxLat = la;
+        if (lo >= 0) idxLon = lo;
+        continue;
+      }
+    }
+    const parts = delim === ',' ? line.split(',') : line.split(delim);
+    if (parts.length <= Math.max(idxKm, idxLat, idxLon)) continue;
+    const km = parseNum(parts[idxKm]), lat = parseNum(parts[idxLat]), lon = parseNum(parts[idxLon]);
+    if (km == null || lat == null || lon == null) continue;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) continue;
+    kmA.push(km); latA.push(lat); lonA.push(lon);
+  }
+  if (kmA.length < 2) return null;
+  return { km: Float32Array.from(kmA), lat: Float32Array.from(latA), lon: Float32Array.from(lonA) };
+}
+
+function cellKeyNum(lat, lon) {
+  const la = Math.floor(lat / CELL_DEG);
+  const lo = Math.floor(lon / CELL_DEG);
+  return la * 100000 + (lo + 50000);
+}
+
+function buildBase(label, parsed, isDefault) {
+  const n = parsed.km.length;
+  const grid = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = cellKeyNum(parsed.lat[i], parsed.lon[i]);
+    let arr = grid.get(k);
+    if (!arr) { arr = []; grid.set(k, arr); }
+    arr.push(i);
+  }
+  return { label, isDefault: !!isDefault, count: n, lat: parsed.lat, lon: parsed.lon, km: parsed.km, grid };
+}
+
+function nearestInBase(b, lat, lon) {
+  if (!b || !b.count) return null;
+  const rad = Math.PI / 180, R = 6371000;
+  const cosLat = Math.cos(lat * rad);
+  const latCell = Math.floor(lat / CELL_DEG), lonCell = Math.floor(lon / CELL_DEG);
+  let bestIdx = -1, bestD2 = Infinity;
+  const maxRing = 80;
+  const scan = (ca, cb) => {
+    const arr = b.grid.get(ca * 100000 + (cb + 50000));
+    if (!arr) return;
+    for (let j = 0; j < arr.length; j++) {
+      const idx = arr[j];
+      const dLat = (b.lat[idx] - lat) * rad;
+      const dLon = (b.lon[idx] - lon) * rad * cosLat;
+      const d2 = dLat * dLat + dLon * dLon;
+      if (d2 < bestD2) { bestD2 = d2; bestIdx = idx; }
+    }
+  };
+  for (let ring = 0; ring <= maxRing; ring++) {
+    if (ring === 0) scan(latCell, lonCell);
+    else {
+      const a0 = latCell - ring, a1 = latCell + ring, b0 = lonCell - ring, b1 = lonCell + ring;
+      for (let a = a0; a <= a1; a++) { scan(a, b0); if (b1 !== b0) scan(a, b1); }
+      for (let bb = b0 + 1; bb <= b1 - 1; bb++) { scan(a0, bb); if (a1 !== a0) scan(a1, bb); }
+    }
+    if (bestIdx >= 0) {
+      const nextRing = ring + 1;
+      const maxAbsLat = Math.min(89.0, Math.abs(lat) + nextRing * CELL_DEG + CELL_DEG);
+      const cosEdge = Math.cos(maxAbsLat * rad);
+      const minMeters = nextRing * CELL_DEG * 111320.0 * cosEdge;
+      const bestMeters = Math.sqrt(bestD2) * R;
+      if (bestMeters <= minMeters) break;
+    }
+  }
+  if (bestIdx < 0) return null;
+  const dLat = (b.lat[bestIdx] - lat) * rad, dLon = (b.lon[bestIdx] - lon) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(b.lat[bestIdx] * rad) * Math.sin(dLon / 2) ** 2;
+  let bestDist = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+  let bestKm = b.km[bestIdx];
+  // Projeta a posicao no segmento da rodovia formado pelos pontos CSV vizinhos:
+  // o KM exibido fora da rodovia e o ponto de referencia da rodovia mais proximo; a
+  // distancia e a perpendicular a esse trecho (interpolando o KM no segmento).
+  const mLat = R * rad, mLon = mLat * cosLat;
+  const projectSegment = (i, j) => {
+    const dkm = b.km[j] - b.km[i];
+    if (Math.abs(dkm) > 1.0) return;
+    const ax = (b.lon[i] - lon) * mLon, ay = (b.lat[i] - lat) * mLat;
+    const bx = (b.lon[j] - lon) * mLon, by = (b.lat[j] - lat) * mLat;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 0.25 || len2 > 250000) return;
+    const t = clamp(-(ax * dx + ay * dy) / len2, 0, 1);
+    const d = Math.hypot(ax + dx * t, ay + dy * t);
+    if (d < bestDist) { bestDist = d; bestKm = b.km[i] + dkm * t; }
+  };
+  const from = Math.max(0, bestIdx - 2), to = Math.min(b.count - 2, bestIdx + 2);
+  for (let i = from; i <= to; i++) projectSegment(i, i + 1);
+  return { km: bestKm, dist: bestDist };
+}
+
+let bases = [];
+function nearestKm(lat, lon) {
+  let best = null;
+  for (const b of bases) {
+    const h = nearestInBase(b, lat, lon);
+    if (h && (!best || h.dist < best.dist)) best = h;
+  }
+  return best;
+}
+
+async function fetchDefaultCsvText() {
+  try {
+    const res = await fetch('SNVBR116SPRJ.csv', { cache: 'force-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    if (text && text.length > 100) {
+      DB.put('bases', { key: '__default__', label: 'BR-116', text, isDefault: true }).catch(() => {});
+      return text;
+    }
+  } catch (e) { console.warn('CSV padrão via rede falhou:', e); }
+  try {
+    const cached = await DB.get('bases', '__default__');
+    if (cached && cached.text) return cached.text;
+  } catch (_) {}
+  return null;
+}
+
+async function loadBases() {
+  setCsvBusy(true);
+  try {
+    bases = [];
+    const [defaultText, stored] = await Promise.all([fetchDefaultCsvText(), DB.getAll('bases').catch(() => [])]);
+    if (defaultText) {
+      const parsed = parseCsv(defaultText);
+      if (parsed) bases.push(buildBase('BR-116', parsed, true));
+      else bases.push({ label: 'BR-116', isDefault: true, count: 0, lat: new Float32Array(0), lon: new Float32Array(0), km: new Float32Array(0), grid: new Map(), error: true });
+    }
+    for (const row of (stored || []).sort((a, b) => String(a.label).localeCompare(String(b.label)))) {
+      if (row.isDefault || row.key === '__default__') continue;
+      const parsed = parseCsv(row.text);
+      if (parsed && parsed.km.length >= 2) bases.push(buildBase(row.label, parsed, false));
+    }
+    if (!bases.length) {
+      toast('Base de KM não carregou — importe um CSV em Ajustes', 'error', 4200);
+    }
+  } catch (e) {
+    console.warn('loadBases:', e);
+    toast('Falha ao carregar a base de KM', 'error', 3200);
+  } finally {
+    setCsvBusy(false);
+    updateSettingsSheetUI();
+    updateHud();
+    evaluateProgram();
+  }
+}
+
+async function importCsvText(name, text) {
+  if (!text || text.length < 20) throw new Error('Arquivo vazio');
+  const parsed = parseCsv(text);
+  if (!parsed || parsed.km.length < 2) throw new Error('CSV inválido (use KM;LAT;LONG)');
+  let label = labelFromFile(name);
+  const existing = new Set(bases.map((b) => b.label.toLowerCase()));
+  let candidate = label, i = 2;
+  while (existing.has(candidate.toLowerCase())) { candidate = label + ' (' + i + ')'; i++; }
+  label = candidate.slice(0, 40);
+  await DB.put('bases', { key: label, label, text, isDefault: false });
+  bases.push(buildBase(label, parsed, false));
+  bases.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || a.label.localeCompare(b.label));
+  updateSettingsSheetUI();
+  updateHud();
+  toast('✓ Base ' + label + ' importada · ' + parsed.km.length.toLocaleString('pt-BR') + ' pontos', 'ok', 3200);
+  evaluateProgram();
+}
+
+async function importCsvFile(file) {
+  if (!file) return;
+  setCsvBusy(true);
+  try {
+    const text = await file.text();
+    await importCsvText(file.name, text);
+  } catch (e) {
+    toast('Falha ao importar CSV: ' + (e && e.message ? e.message : 'formato inválido'), 'error', 3600);
+  } finally { setCsvBusy(false); }
+}
+
+async function removeBase(label) {
+  if (label === 'BR-116') return;
+  bases = bases.filter((b) => b.label !== label);
+  await DB.del('bases', label);
+  updateSettingsSheetUI();
+  updateHud();
+  toast('Base ' + label + ' removida', 'info', 2400);
+}
+
+/* ============================================================
+   5. Estado, configurações e persistência
+   ============================================================ */
+const DEFAULT_SETTINGS = {
+  label: '', intervalMs: 200, batchSize: 150,
+  showKm: true, showDate: true, showGps: true, showLabel: false,
+  showKmFar: false, showOutsideInfo: false, showDirection: true, yellowOutline: true,
+  pauseStationary: false, stationaryThresholdKmh: 3, dim: 0, cameraId: ''
+};
+
+function loadSettings() {
+  const s = Object.assign({}, DEFAULT_SETTINGS);
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    if (typeof raw.label === 'string') s.label = raw.label.slice(0, 24);
+    if (typeof raw.cameraId === 'string') s.cameraId = raw.cameraId;
+    if ([100, 150, 200, 250, 500].includes(Number(raw.intervalMs))) s.intervalMs = Number(raw.intervalMs);
+    else if (Number(raw.intervalMs) >= 50 && Number(raw.intervalMs) <= 2000) s.intervalMs = Math.round(Number(raw.intervalMs));
+    if (Number(raw.batchSize) >= 1 && Number(raw.batchSize) <= 500) s.batchSize = Math.round(Number(raw.batchSize));
+    ['showKm', 'showDate', 'showGps', 'showLabel', 'showKmFar', 'showOutsideInfo', 'showDirection', 'yellowOutline', 'pauseStationary'].forEach((k) => {
+      if (typeof raw[k] === 'boolean') s[k] = raw[k];
+    });
+    s.stationaryThresholdKmh = 3; // regra fixa: pausa < 3 km/h e retoma > 3 km/h
+    if (Number.isFinite(Number(raw.dim))) s.dim = clamp(Math.round(Number(raw.dim) / 5) * 5, 0, 60);
+  } catch (_) {}
+  return s;
+}
+
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch (_) {}
+}
+
+function loadProgramConfig() {
+  const p = { armed: false, startKm: null, endKm: null };
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROGRAM_KEY) || '{}');
+    const a = Number(raw.startKm), b = Number(raw.endKm);
+    if (raw.armed === true && Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a) {
+      p.armed = true; p.startKm = a; p.endKm = b;
+    }
+  } catch (_) {}
+  return p;
+}
+
+function saveProgramConfig() {
+  const p = state.program;
+  try {
+    localStorage.setItem(PROGRAM_KEY, JSON.stringify({
+      armed: !!p.armed && p.startKm != null && p.endKm != null && p.endKm > p.startKm,
+      startKm: p.startKm, endKm: p.endKm
+    }));
+  } catch (_) {}
+}
+
+const state = {
+  screen: 'home',
+  settings: loadSettings(),
+  mode: 'foto',
+  loc: { lat: 0, lon: 0, acc: null, km: null, dist: null, outside: false, hasFix: false, speedKmh: null, kmDir: '' },
+  kmSamples: [],
+  report: {
+    active: false, finalizing: false, paused: false, batch: 1, count: 0, batchSize: 150,
+    saved: 0, total: 0, sid: '', items: [], seq: 0, fromProgram: false
+  },
+  video: { recording: false, saving: false, elapsedMs: 0, startedAt: 0, name: '', mime: '', kmText: '---', kmTag: '---', ext: 'webm' },
+  program: {
+    armed: false, startKm: null, endKm: null, running: false, pausedStationary: false,
+    pausedByUser: false, waitingManualStop: false, completed: false, missed: false,
+    speedKmh: null, startedAt: 0
+  },
+  recovering: false,
+  clean: false,
+  galleryItems: [],
+  gallerySelection: new Set(),
+  selectionMode: false,
+  galleryUrls: [],
+  galleryFilterDay: null,
+  installPrompt: null
+};
+
+/* ============================================================
+   6. Overlay (mesma geometria do OverlayRenderer.kt)
+   ============================================================ */
+const YELLOW_FILL = '#FFE066';
+function gpsText(loc) {
+  const accTxt = (loc.hasFix && loc.acc != null) ? ('Precisão do GPS ±' + Math.round(loc.acc) + ' m') : 'Aguardando GPS…';
+  const coord = (Number(loc.lat) || 0).toFixed(6) + ', ' + (Number(loc.lon) || 0).toFixed(6);
+  return accTxt + ' · Coord: ' + coord;
+}
+function formatOutsideMeters(dist) {
+  if (dist == null || !Number.isFinite(Number(dist))) return null;
+  const m = Math.max(0, Number(dist));
+  let r;
+  if (m < 100) r = Math.max(5, Math.round(m / 5) * 5);
+  else if (m < 1000) r = Math.round(m / 10) * 10;
+  else r = Math.round(m / 50) * 50;
+  return '~' + r + ' m';
+}
+function outsidePhrase(loc) {
+  if (!loc.outside || loc.km == null || loc.dist == null) return '';
+  const d = formatOutsideMeters(loc.dist);
+  return d ? ('Distante ' + d.replace(/^~\s*/, '')) : '';
+}
+
+function kmDirection(samples) {
+  // samples: [{km, ts}] in chronological order
+  if (!samples || samples.length < 2) return '';
+  const last = samples[samples.length - 1];
+  let ref = null;
+  for (let i = samples.length - 2; i >= 0; i--) {
+    const dt = last.ts - samples[i].ts;
+    if (dt >= 4000 && dt <= 120000) { ref = samples[i]; break; }
+  }
+  if (!ref) ref = samples[0];
+  const dt = (last.ts - ref.ts) / 1000;
+  if (dt < 4) return '';
+  const dkm = last.km - ref.km;
+  const speed = Math.abs(dkm) / (dt / 3600);
+  if (Math.abs(dkm) < 0.012 || speed < 1.5) return '';
+  return dkm > 0 ? 'KM aumentando (↑)' : 'KM diminuindo (↓)';
 }
 function outsideFallbackText(loc) {
   const d = formatOutsideMeters(loc.dist);
@@ -1538,7 +2532,13 @@ function downloadBlob(blob, name) {
 
 async function savePhotoBlob(blob, name, extra) {
   const d = new Date();
-  const item = Object.assign({ name, day: dayFolder(d), kind: 'photo', mime: 'image/jpeg', blob, created: d.getTime() }, extra || {});
+  const day = (extra && extra.day) || dayFolder(d);
+  const item = Object.assign({ name, day, kind: 'photo', mime: 'image/jpeg', blob, created: d.getTime() }, extra || {});
+  // salvar em disco (Downloads/km/DD-MM-AAAA ou download automático)
+  try {
+    const res = await saveFileToDevice(blob, name, day, { autoDownload: true });
+    item.savedTo = res.where;
+  } catch(_) {}
   return FilesRepo.add(item);
 }
 
@@ -1745,6 +2745,12 @@ function hideFallback() {
 }
 
 
+function updateFolderStatus(){
+  const el = document.getElementById('folderStatus');
+  if (!el) return;
+  if (state.saveDirHandle) el.textContent = 'Pasta: configurada (arquivos serão salvos em km/DD-MM-AAAA)';
+  else el.textContent = 'Pasta: padrão do navegador (Downloads). Toque em "Escolher pasta Downloads" para criar km/DD-MM-AAAA.';
+}
 async function refreshCameraDevices() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
   try {
@@ -1773,6 +2779,8 @@ async function startCamera(opts) {
   showScreen('camera');
   closeSheet(true);
   hideFallback();
+  try { if (cam.stream) cam.stream.getTracks().forEach((t)=>t.stop()); } catch(_) {}
+  cam.stream = null; cam.ready = false;
   dom.fallbackTitle.textContent = 'Abrindo a câmera…';
   dom.fallbackText.textContent = 'Permita o acesso à câmera e à localização para capturar com KM e GPS.';
   try {
@@ -1781,16 +2789,16 @@ async function startCamera(opts) {
     }
     let stream;
     const wanted = (cam.deviceId || state.settings.cameraId || '').trim();
-    const videoConstraints = wanted
-      ? { deviceId: { exact: wanted }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }
+    const buildConstraints = (id) => id
+      ? { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }
       : { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video: buildConstraints(wanted), audio: false });
     } catch (e1) {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: wanted ? { deviceId: { ideal: wanted } } : true, audio: false });
       } catch (e2) {
-        throw e2;
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
     }
     if (state.screen !== 'camera') { try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {} return false; }
@@ -1895,7 +2903,7 @@ async function takePhoto(extra) {
     const name = (extra ? 'FOTO_EXTRA_KM_' : 'FOTO_KM_') + tag + '_' + stamp(d) + '.jpg';
     const day = dayFolder(d);
     await savePhotoBlob(blob, name, { day, km: kmText });
-    toast('✓ Foto salva · km/' + day + '/' + name, 'ok', 2600);
+    toast('✓ Foto salva em Downloads/km/' + day + '/' + name, 'ok', 2600);
   } catch (e) {
     console.warn('takePhoto', e);
     toast('Falha ao capturar foto', 'error', 2600);
@@ -1934,6 +2942,7 @@ async function flushBatch(force) {
       }
       try {
         await FilesRepo.add({ name: fname, day, kind: 'pdf', mime: 'application/pdf', blob, km: firstKm + ' a ' + lastKm });
+        await saveFileToDevice(blob, fname, day, { autoDownload: true });
       } catch (e) {
         console.warn('salvar PDF falhou', e);
         r.items = chunk.concat(r.items);
@@ -2095,10 +3104,9 @@ async function recoverPreviousSession() {
           const fname = 'Relatorio_Recuperado_' + pad2(++part) + '_KM_' + kmTag(first.kmText) + '_a_' + kmTag(last.kmText) + '.pdf';
           try {
             const blob = await buildPdf(valid.map((x) => x.blob));
-            await FilesRepo.add({
-              name: fname, day: dayFolder(new Date(first.ts || Date.now())), kind: 'pdf',
-              mime: 'application/pdf', blob, km: first.kmText + ' a ' + last.kmText
-            });
+            const dayR = dayFolder(new Date(first.ts || Date.now()));
+            await FilesRepo.add({ name: fname, day: dayR, kind: 'pdf', mime: 'application/pdf', blob, km: first.kmText + ' a ' + last.kmText });
+            await saveFileToDevice(blob, fname, dayR, { autoDownload: true });
             recovered++;
           } catch (e) { console.warn('recuperar lote falhou', e); }
         }
@@ -2199,8 +3207,10 @@ async function startVideo() {
     } else {
       try {
         const stopD = new Date();
-        await FilesRepo.add({ name: vv.name, day: dayFolder(stopD), kind: 'video', mime: blob.type || vv.mime, blob, km: vv.kmText, created: stopD.getTime() });
-        toast('✓ Vídeo salvo · km/' + dayFolder(stopD) + '/' + vv.name, 'ok', 2800);
+        const dayV = dayFolder(stopD);
+        await FilesRepo.add({ name: vv.name, day: dayV, kind: 'video', mime: blob.type || vv.mime, blob, km: vv.kmText, created: stopD.getTime() });
+        await saveFileToDevice(blob, vv.name, dayV, { autoDownload: true });
+        toast('✓ Vídeo salvo em Downloads/km/' + dayV + '/' + vv.name, 'ok', 2800);
       } catch (e) { console.warn('salvar vídeo', e); toast('Falha ao salvar vídeo', 'error', 3000); }
     }
     vv.recording = false; vv.saving = false; vv.elapsedMs = 0; vv.narrating = false;
@@ -3353,8 +4363,10 @@ function bindGalleryEvents() {
       }
       const pdf = await buildPdf(blobs);
       const name = sanitizeName(title).replace(/\.pdf$/i,'') + '_' + stamp(new Date()) + '.pdf';
-      await FilesRepo.add({ name, day: dayFolder(new Date()), kind: 'pdf', mime: 'application/pdf', blob: pdf, km: '', created: Date.now() });
-      toast('✓ PDF personalizado salvo na galeria', 'ok', 2800);
+      const dayP = dayFolder(new Date());
+      await FilesRepo.add({ name, day: dayP, kind: 'pdf', mime: 'application/pdf', blob: pdf, km: '', created: Date.now() });
+      await saveFileToDevice(pdf, name, dayP, { autoDownload: true });
+      toast('✓ PDF personalizado salvo em Downloads/km/' + dayP, 'ok', 2800);
       state.selectionMode = false; state.gallerySelection.clear();
       await refreshGallery();
     } catch (e) { console.warn(e); toast('Falha ao gerar PDF personalizado', 'error', 3000); }
@@ -3525,6 +4537,21 @@ function bindEvents() {
   dom.modalWrap.addEventListener('click', (e) => {
     if (e.target === dom.modalWrap || e.target.closest('[data-modal-close]')) closeModal();
   });
+
+  if (dom.setCamera) {
+    dom.setCamera.addEventListener('change', async () => {
+      const id = dom.setCamera.value || '';
+      state.settings.cameraId = id;
+      cam.deviceId = id;
+      saveSettings();
+      try { if (cam.stream) cam.stream.getTracks().forEach((t)=>t.stop()); } catch(_) {}
+      cam.stream = null; cam.ready = false;
+      if (state.screen === 'camera') { await startCamera({ forced: true }); }
+      await refreshCameraDevices();
+    });
+  }
+  const btnPick = document.getElementById('btnPickFolder');
+  if (btnPick) btnPick.addEventListener('click', async ()=>{ await pickSaveFolder(); updateFolderStatus(); });
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     state.installPrompt = e;
