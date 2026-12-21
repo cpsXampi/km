@@ -1623,6 +1623,25 @@ async function saveFileToDevice(blob, name, day, opts){
   opts = opts || {};
   const savedToFolder = await saveBlobToKmFolder(blob, day, name);
   if (savedToFolder) return { ok:true, where:'folder' };
+
+  // Se o navegador suporta pasta (FS Access), não baixar automaticamente (evita barra "baixando" no celular).
+  // O usuário deve escolher a pasta no início.
+  const fsSupported = !!window.showDirectoryPicker;
+  if (fsSupported && opts.autoDownload !== false) {
+    // tenta pedir permissão/pasta apenas se faltar e houve gesto? aqui pode falhar silenciosamente
+    try {
+      let root = state.saveDirHandle || await getSavedDirHandle();
+      if (root && !(await ensureDirPermission(root, true))) root = null;
+      if (!root) {
+        // sem pasta configurada: não dispara download automático para não poluir; mantém silencioso
+        return { ok:false, where:'needs-folder' };
+      }
+      const ok2 = await saveBlobToKmFolder(blob, day, name);
+      if (ok2) return { ok:true, where:'folder' };
+    } catch(_) {}
+    return { ok:false, where:'needs-folder' };
+  }
+
   if (opts.autoDownload !== false) {
     const ok = downloadBlob(blob, name);
     return { ok, where:'download' };
@@ -3892,22 +3911,48 @@ async function boot() {
   const pDir = loadSavedDirHandle();
   await Promise.allSettled([pBases, pRecover, pDir]);
   updateFolderStatus();
-  // Solicitar pasta de salvamento no início (gesto do usuário via modal)
+  // Solicitar permissões/pasta no início (gesto do usuário)
   try {
+    const setupKey = 'kmreport_web_setup_done_v2';
     const hasFS = !!window.showDirectoryPicker;
-    if (hasFS && !state.saveDirHandle) {
+    const needFolder = hasFS && !state.saveDirHandle;
+    const needGeo = ('geolocation' in navigator);
+    const needNotif = ('Notification' in window) && Notification.permission === 'default';
+
+    // Sempre pedir no início até ficar pronto (pasta + permissões) para evitar interrupções/downloads
+    if (needFolder || needGeo || needNotif || localStorage.getItem(setupKey) !== '1') {
       openModal('<div class="modal-card">'
-        + '<div class="modal-head"><b>Onde salvar os arquivos?</b><button class="icon-btn" data-modal-close data-icon="close" aria-label="Fechar"></button></div>'
-        + '<div class="muted small">Escolha a pasta <b>Downloads</b> para salvar fotos, vídeos e PDFs em <code>Downloads/km/DD-MM-AAAA</code> (como no app).<br><br>Se você pular, o navegador usará o padrão de Downloads.</div>'
+        + '<div class="modal-head"><b>Configurar KmReport</b></div>'
+        + '<div class="muted small">Toque em <b>Permitir</b> para liberar Localização' + (('Notification' in window) ? '/Notificações' : '') + ' e configurar o salvamento automático.<br><br>O sistema vai criar/usar a pasta <code>Downloads/km/DD-MM-AAAA</code> e salvar em silêncio (sem avisos de download).<br><small>Câmera/Microfone serão pedidos ao abrir a câmera.</small></div>'
+        + '<div id="setupStatus" class="muted small" style="margin-top:10px"></div>'
         + '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">'
-        + '<button class="primary-btn sm" id="btnPickFolderStart" style="flex:1">Escolher pasta</button>'
-        + '<button class="secondary-btn" id="btnSkipFolderStart" style="flex:1">Agora não</button>'
+        + '<button class="primary-btn sm" id="btnAllowSetup" style="flex:1">Permitir</button>'
         + '</div></div>');
       hydrateIcons(dom.modalWrap);
-      const b1 = dom.modalWrap.querySelector('#btnPickFolderStart');
-      const b2 = dom.modalWrap.querySelector('#btnSkipFolderStart');
-      if (b1) b1.addEventListener('click', async ()=>{ await pickSaveFolder(); updateFolderStatus(); closeModal(); });
-      if (b2) b2.addEventListener('click', ()=> closeModal());
+      const statusEl = dom.modalWrap.querySelector('#setupStatus');
+      const setStatus = (t)=>{ if(statusEl) statusEl.textContent=t; };
+
+      const ensureFolderAuto = async ()=>{
+        if (!hasFS) return true;
+        let root = state.saveDirHandle || await getSavedDirHandle();
+        if (root && await ensureDirPermission(root, true)) { state.saveDirHandle = root; return true; }
+        // Pede pasta Downloads uma única vez (gesto do usuário) e cria km/
+        setStatus('Selecione a pasta Downloads para salvar automaticamente em Downloads/km/DD-MM-AAAA.');
+        const picked = await pickSaveFolder();
+        if (picked) { await ensureDirPermission(picked, true); try{ await picked.getDirectoryHandle('km',{create:true}); }catch(_){} state.saveDirHandle=picked; updateFolderStatus(); return true; }
+        return false;
+      };
+
+      const allow = dom.modalWrap.querySelector('#btnAllowSetup');
+      if (allow) allow.addEventListener('click', async ()=>{
+        try{ setStatus('Solicitando permissões...'); }catch(_){}
+        try{ startGeoWatch(true); }catch(_){}
+        try{ if ('Notification' in window && Notification.permission==='default') await Notification.requestPermission(); }catch(_){}
+        const okFolder = await ensureFolderAuto();
+        updateSettingsSheetUI(); updateFolderStatus();
+        if (okFolder) { try{ localStorage.setItem(setupKey,'1'); }catch(_){} closeModal(); }
+        else { setStatus('Pasta não configurada. Toque em Permitir e selecione Downloads.'); }
+      });
     }
   } catch(_) {}
   if (state.program.armed) evaluateProgram();
