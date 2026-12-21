@@ -539,7 +539,7 @@ button{cursor:pointer}
             <div class="set-row"><div><b>Mostrar data e hora</b><span>Carimbo dd/MM/aaaa hh:mm:ss</span></div><label class="switch"><input type="checkbox" data-toggle="showDate"><i></i></label></div>
             <div class="set-row"><div><b>Mostrar GPS e coordenadas</b><span>Precisão e latitude/longitude</span></div><label class="switch"><input type="checkbox" data-toggle="showGps"><i></i></label></div>
             <div class="set-row"><div><b>Fora da rodovia: mostrar KM de referência</b><span>Mostra o KM do ponto da rodovia mais próximo de você (acima de 300 m da base)</span></div><label class="switch"><input type="checkbox" data-toggle="showKmFar"><i></i></label></div>
-            <div class="set-row"><div><b>Fora da rodovia: distância + endereço</b><span>Ex.: Distante 850 m (discreto). Na web o endereço de rua não está disponível.</span></div><label class="switch"><input type="checkbox" data-toggle="showOutsideInfo"><i></i></label></div>
+            <div class="set-row"><div><b>Fora da rodovia: distância + endereço</b><span>Ex.: Distante 850 m (discreto) + nome da rua (quando disponível, online).</span></div><label class="switch"><input type="checkbox" data-toggle="showOutsideInfo"><i></i></label></div>
             <div class="set-row"><div><b>Mostrar sentido do KM</b><span>Indica se a quilometragem está aumentando (↑) ou diminuindo (↓). É a direção do KM, não norte geográfico.</span></div><label class="switch"><input type="checkbox" data-toggle="showDirection"><i></i></label></div>
 
           </div>
@@ -1155,6 +1155,53 @@ function outsidePhrase(loc) {
   return d ? ('Distante ' + d.replace(/^~\s*/, '')) : '';
 }
 
+
+const revGeo = { lastCell:'', inflight:false, cache:new Map() };
+function revCell(lat,lon){ return (Math.round(lat*1000)/1000).toFixed(3)+','+(Math.round(lon*1000)/1000).toFixed(3); }
+function formatAddressFromNominatim(a){
+  if(!a) return '';
+  const road = a.road || a.pedestrian || a.footway || a.cycleway || a.path || a.highway || '';
+  const bairro = a.suburb || a.neighbourhood || a.quarter || a.city_district || '';
+  const city = a.city || a.town || a.village || a.municipality || a.hamlet || '';
+  const state = a.state_code || a.state || '';
+  const parts = [];
+  if (road) parts.push(road);
+  if (bairro && bairro!==road) parts.push(bairro);
+  if (city && city!==bairro && city!==road) parts.push(city);
+  let out = parts.join(', ');
+  if (state) out = out ? (out + ' - ' + state) : state;
+  return out;
+}
+async function maybeReverseGeocode(lat, lon, outside){
+  try{
+    if(!state.settings.showOutsideInfo || !outside) return;
+    if(!navigator.onLine) return;
+    const cell = revCell(lat,lon);
+    if (revGeo.cache.has(cell)) {
+      const addr = revGeo.cache.get(cell) || '';
+      if (state.loc.address !== addr) { state.loc.address = addr; updateHud(); }
+      return;
+    }
+    if (revGeo.inflight || revGeo.lastCell === cell) return;
+    revGeo.lastCell = cell; revGeo.inflight = true;
+    const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&zoom=18&addressdetails=1';
+    const res = await fetch(url, { headers: { 'Accept':'application/json' } });
+    if(!res.ok) throw new Error('geo '+res.status);
+    const j = await res.json();
+    const addr = formatAddressFromNominatim(j && j.address);
+    revGeo.cache.set(cell, addr);
+    if (revGeo.cache.size > 80) {
+      const first = revGeo.cache.keys().next().value;
+      revGeo.cache.delete(first);
+    }
+    state.loc.address = addr;
+    updateHud();
+  } catch(e) {
+    // silencioso (offline/CORS/rate limit) - não poluir UI
+  } finally {
+    revGeo.inflight = false;
+  }
+}
 function kmDirection(samples) {
   // samples: [{km, ts}] in chronological order
   if (!samples || samples.length < 2) return '';
@@ -1937,9 +1984,12 @@ function onPosition(pos) {
       outside: hit ? hit.dist > OUTSIDE_LIMIT_M : false,
       hasFix: true,
       speedKmh: lastSpeedKmh,
-      kmDir
+      kmDir,
+      address: state.loc.address || ''
     };
     if (state.program.armed) state.program.speedKmh = lastSpeedKmh;
+    // geocodificação reversa (opcional) quando fora da rodovia
+    maybeReverseGeocode(lat, lon, hit ? hit.dist > OUTSIDE_LIMIT_M : false);
     updateStationaryPause();
     updateHud();
     evaluateProgram();
@@ -2880,9 +2930,18 @@ function updateHud() {
       dom.hudOutsideDist.textContent = outsideFallbackText(loc);
       dom.hudOutsidePhrase.textContent = '';
     }
+    if (phraseOn) {
+      dom.hudOutsideAddr.textContent = loc.address ? loc.address : (navigator.onLine ? 'Buscando endereço…' : 'Endereço indisponível offline');
+      dom.hudOutsideAddr.style.display = '';
+    } else {
+      dom.hudOutsideAddr.textContent = '';
+      dom.hudOutsideAddr.style.display = 'none';
+    }
     dom.minOutside.classList.remove('hidden');
-    dom.minOutside.textContent = phraseOn ? outsidePhrase(loc) : outsideFallbackText(loc);
+    dom.minOutside.textContent = phraseOn ? (outsidePhrase(loc) + (loc.address ? (' · ' + loc.address) : '')) : outsideFallbackText(loc);
   } else {
+    dom.hudOutsideAddr.textContent = '';
+    dom.hudOutsideAddr.style.display = 'none';
     dom.minOutside.classList.add('hidden');
   }
   dom.hudDateCard.style.display = s.showDate ? '' : 'none';
