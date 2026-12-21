@@ -142,8 +142,10 @@ button{cursor:pointer}
 .cam-banner-wrap{position:absolute;z-index:30;left:12px;right:12px;top:calc(var(--safe-t) + 122px);display:flex;justify-content:center;pointer-events:none;transition:top .25s ease}
 .cam-banner-wrap>*{pointer-events:auto;width:100%;max-width:560px}
 .clean .cam-banner-wrap{top:calc(var(--safe-t) + 88px)}
-.clean .hud-top,.clean .cam-bottom{opacity:0;pointer-events:none}
-.clean .minimal-hud{display:flex}
+.clean .cam-bottom{opacity:0;pointer-events:none}
+.clean .hud-top .date-card,.clean .hud-top .label-pill,.clean .hud-top .btn-bright{opacity:0;pointer-events:none}
+.clean .hud-top .km-card{display:block!important;opacity:1}
+.clean .minimal-hud{display:none!important}
 .cam-fallback{position:absolute;inset:0;z-index:22;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:32px 28px;background:radial-gradient(700px 500px at 50% 10%,#16213f,#070B16 75%)}
 .cam-fallback h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.4px}
 .cam-fallback p{margin:0;color:var(--muted);font-size:13px;line-height:1.55;max-width:340px}
@@ -305,9 +307,9 @@ button{cursor:pointer}
 .crop-handle[data-h=sw]{left:-13px;bottom:-13px}
 .crop-handle[data-h=se]{right:-13px;bottom:-13px}
 .cam-off .hud-top,.cam-off .cam-bottom,.cam-off .minimal-hud,.cam-off .cam-banner-wrap{display:none!important}
-.clean .hud-top .date-card,.clean .hud-top .label-pill,.clean .hud-top .btn-bright,.clean .cam-bottom .mode-seg,.clean .cam-bottom .action-row,.clean .cam-bottom #reportCard,.clean .cam-bottom #videoPill,.clean .cam-bottom #pttWrap{display:none!important}
-.clean .hud-top{padding-top:calc(var(--safe-t) + 8px)}
-.clean .hud-top .km-card{display:block!important;opacity:1}
+.clean .hud-top .date-card,.clean .hud-top .label-pill,.clean .hud-top .btn-bright,.clean .cam-bottom .mode-seg,.clean .cam-bottom .action-row,.clean .cam-bottom #reportCard,.clean .cam-bottom #videoPill,.clean .cam-bottom #pttWrap{opacity:0!important;pointer-events:none!important}
+.clean .hud-top{padding-top:calc(var(--safe-t) + 8px);opacity:1!important}
+.clean .hud-top .km-card{display:block!important;opacity:1!important}
 .clean .cam-bottom{padding-bottom:calc(var(--safe-b) + 8px)}
 
 .toast-root{position:absolute;z-index:95;left:12px;right:12px;bottom:calc(var(--safe-b) + 86px);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
@@ -333,8 +335,8 @@ button{cursor:pointer}
         <div class="logo-mark">KM</div>
         <div class="brand-name">KmReport <small id="homeVer">web</small></div>
         <div class="spacer"></div>
-        <button class="head-btn" id="btnHomeGallery" aria-label="Abrir Galeria">
-          <span class="ico" data-icon="gallery"></span><span class="lbl">Galeria</span>
+        <button class="head-btn" id="btnPickFolderHome" aria-label="Escolher pasta para salvar">
+          <span class="ico" data-icon="folder"></span><span class="lbl">Salvar em</span>
         </button>
         <button class="head-btn" id="btnHomeSettings" aria-label="Abrir Ajustes">
           <span class="ico" data-icon="settings"></span><span class="lbl">Ajustes</span>
@@ -1834,13 +1836,10 @@ function nearestInBase(b, lat, lon) {
 async function savePhotoBlob(blob, name, extra) {
   const d = new Date();
   const day = (extra && extra.day) || dayFolder(d);
-  const item = Object.assign({ name, day, kind: 'photo', mime: 'image/jpeg', blob, created: d.getTime() }, extra || {});
-  // salvar em disco (Downloads/km/DD-MM-AAAA ou download automático)
   try {
-    const res = await saveFileToDevice(blob, name, day, { autoDownload: true });
-    item.savedTo = res.where;
+    await saveFileToDevice(blob, name, day, { autoDownload: true });
   } catch(_) {}
-  return FilesRepo.add(item);
+  return { ok: true, name, day };
 }
 
 /* ============================================================
@@ -2242,7 +2241,6 @@ async function flushBatch(force) {
         break;
       }
       try {
-        await FilesRepo.add({ name: fname, day, kind: 'pdf', mime: 'application/pdf', blob, km: firstKm + ' a ' + lastKm });
         await saveFileToDevice(blob, fname, day, { autoDownload: true });
       } catch (e) {
         console.warn('salvar PDF falhou', e);
@@ -2406,7 +2404,6 @@ async function recoverPreviousSession() {
           try {
             const blob = await buildPdf(valid.map((x) => x.blob));
             const dayR = dayFolder(new Date(first.ts || Date.now()));
-            await FilesRepo.add({ name: fname, day: dayR, kind: 'pdf', mime: 'application/pdf', blob, km: first.kmText + ' a ' + last.kmText });
             await saveFileToDevice(blob, fname, dayR, { autoDownload: true });
             recovered++;
           } catch (e) { console.warn('recuperar lote falhou', e); }
@@ -2509,7 +2506,6 @@ async function startVideo() {
       try {
         const stopD = new Date();
         const dayV = dayFolder(stopD);
-        await FilesRepo.add({ name: vv.name, day: dayV, kind: 'video', mime: blob.type || vv.mime, blob, km: vv.kmText, created: stopD.getTime() });
         await saveFileToDevice(blob, vv.name, dayV, { autoDownload: true });
         toast('✓ Vídeo salvo em Downloads/km/' + dayV + '/' + vv.name, 'ok', 2800);
       } catch (e) { console.warn('salvar vídeo', e); toast('Falha ao salvar vídeo', 'error', 3000); }
@@ -3582,7 +3578,7 @@ function openCropModal(item) {
       if (!blob) throw new Error('blob');
       const d = new Date();
       const name = 'FOTO_RECORTE_KM_' + kmTag(item.km || '---') + '_' + stamp(d) + '.jpg';
-      await FilesRepo.add({ name, day: dayFolder(d), kind: 'photo', mime: 'image/jpeg', blob, km: item.km || '---', created: d.getTime() });
+      // sem galeria interna na web
       await refreshGallery();
       toast('✓ Foto recortada salva como ' + name, 'ok', 2800);
     } catch (e) { console.warn('crop', e); toast('Falha ao recortar foto', 'error', 2800); }
@@ -3665,7 +3661,6 @@ function bindGalleryEvents() {
       const pdf = await buildPdf(blobs);
       const name = sanitizeName(title).replace(/\.pdf$/i,'') + '_' + stamp(new Date()) + '.pdf';
       const dayP = dayFolder(new Date());
-      await FilesRepo.add({ name, day: dayP, kind: 'pdf', mime: 'application/pdf', blob: pdf, km: '', created: Date.now() });
       await saveFileToDevice(pdf, name, dayP, { autoDownload: true });
       toast('✓ PDF personalizado salvo em Downloads/km/' + dayP, 'ok', 2800);
       state.selectionMode = false; state.gallerySelection.clear();
@@ -3747,7 +3742,7 @@ function bindEvents() {
   };
   dom.camView.addEventListener('click', (ev) => { focusTap(ev); });
 
-  dom.btnHomeGallery.addEventListener('click', openGallery);
+  const btnHomeGallery = document.getElementById('btnHomeGallery'); if (btnHomeGallery) btnHomeGallery.addEventListener('click', openGallery);
   dom.btnHomeSettings.addEventListener('click', openSheet);
   dom.btnCamBack.addEventListener('click', goHome);
   dom.btnCamSettings.addEventListener('click', openSheet);
@@ -3853,6 +3848,8 @@ function bindEvents() {
   }
   const btnPick = document.getElementById('btnPickFolder');
   if (btnPick) btnPick.addEventListener('click', async ()=>{ await pickSaveFolder(); updateFolderStatus(); });
+  const btnPickHome = document.getElementById('btnPickFolderHome');
+  if (btnPickHome) btnPickHome.addEventListener('click', async ()=>{ await pickSaveFolder(); updateFolderStatus(); });
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     state.installPrompt = e;
@@ -3900,6 +3897,24 @@ async function boot() {
   const pDir = loadSavedDirHandle();
   await Promise.allSettled([pBases, pRecover, pDir]);
   updateFolderStatus();
+  // Solicitar pasta de salvamento no início (gesto do usuário via modal)
+  try {
+    const hasFS = !!window.showDirectoryPicker;
+    if (hasFS && !state.saveDirHandle) {
+      openModal('<div class="modal-card">'
+        + '<div class="modal-head"><b>Onde salvar os arquivos?</b><button class="icon-btn" data-modal-close data-icon="close" aria-label="Fechar"></button></div>'
+        + '<div class="muted small">Escolha a pasta <b>Downloads</b> para salvar fotos, vídeos e PDFs em <code>Downloads/km/DD-MM-AAAA</code> (como no app).<br><br>Se você pular, o navegador usará o padrão de Downloads.</div>'
+        + '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">'
+        + '<button class="primary-btn sm" id="btnPickFolderStart" style="flex:1">Escolher pasta</button>'
+        + '<button class="secondary-btn" id="btnSkipFolderStart" style="flex:1">Agora não</button>'
+        + '</div></div>');
+      hydrateIcons(dom.modalWrap);
+      const b1 = dom.modalWrap.querySelector('#btnPickFolderStart');
+      const b2 = dom.modalWrap.querySelector('#btnSkipFolderStart');
+      if (b1) b1.addEventListener('click', async ()=>{ await pickSaveFolder(); updateFolderStatus(); closeModal(); });
+      if (b2) b2.addEventListener('click', ()=> closeModal());
+    }
+  } catch(_) {}
   if (state.program.armed) evaluateProgram();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
